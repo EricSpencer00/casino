@@ -184,3 +184,28 @@ The regressions all came from timers and duplicated logic, so the fixes remove b
 | 5 | Absorbing float and next arrival overlapped at the mult dock | Floats shrink toward the number's side (per-side transform-origin) |
 | 6 | Preview numbers changed with no kick (no cue under reduced motion) | Preview chips and mult kick when they change |
 | 7 | Extra forced layout per float launch | Float size from label length × font size (style read, no layout); shop ceiling from the dock already measured |
+
+## Round 13 — 10 findings (1 defect, 2 composition, 7 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Shop took purchases during the payout and the purse ended on the wrong total | A tap during payouts lands the rest at once; buys and reroll gate on the shown purse; the purse shows engine total minus what hasn't landed; one render after the payouts |
+| 2 | Rack jumped 38 px between run screen and shop | The shop's rack sits at the run rack's measured y; purse and offers centre above it |
+| 3 | Ember (a paid cosmetic) threw red across the table above everything | Embers are ink, under table cards, launched from the card's lower edge |
+| 4 | Shop payout ceiling used the max font size | Ceiling is the purse's measured glyph box |
+| 5 | Legal link outside the gutter | `right: var(--s4)` |
+| 6 | Two mult floats side by side at the dock | Absorb finishes within its own step |
+| 7 | Reduced motion: dealt cards blinked their backs | Under reduced motion, cards are dealt face up |
+| 8 | Reduced motion: two cuts into the shop | One cut: no rise to wait for |
+| 9 | Ad-hoc kick sizes, offsets, staggers, opacity curve | `KICK` and `OFFSET` tables in motion.ts; opacity on `--ease-snap` |
+| 10 | Three compositor layers per card (backface/3D at rest) | 3D exists only while `.turning`; at rest a card is one flat layer |
+
+## Round 14 — 5 findings (1 defect, a regression; 4 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Regression: under reduced motion `wait(0)` yielded a paint between hiding × mult and swapping the total | No wait at all under reduced motion: hide, swap and centre in one task |
+| 2 | Red floats absorbed through pink | Red floats absorb by scale alone; only ink floats fade |
+| 3 | Shop payouts zigzagged above the purse | Under-flights go level, then straight into the dock |
+| 4 | Sort key had a grey hairline | 1.5 px ink, like every other control |
+| 5 | Duplicate comment, stray blank lines | Removed |

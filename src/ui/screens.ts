@@ -1,7 +1,7 @@
 // Home, locker, leaderboard.
 import { CATALOG, Design, DESIGN, price, TRANSFER_LOCK_DAYS } from "../collectibles";
 import { api, Item, Me, prefs, token } from "../api";
-import { SPRING } from "../design/motion";
+import { KICK, SPRING } from "../design/motion";
 import { kick, move, set } from "./fx";
 import { fmt } from "./format";
 
@@ -36,7 +36,7 @@ export function home(host: HTMLElement, go: (to: string, opts?: { hard: boolean 
     t.classList.toggle("on", on);
     t.setAttribute("aria-pressed", String(on));
     prefs.set("hard", on ? "1" : "0");
-    kick(t.querySelector("i")!, 1.2);
+    kick(t.querySelector("i")!, KICK.toggle);
   };
   const isHard = () => t.classList.contains("on");
   p.querySelector<HTMLElement>(".daily")!.onclick = () => go("daily", { hard: isHard() });
@@ -81,7 +81,7 @@ export async function locker(host: HTMLElement, back: () => void) {
         me!.credit = (await api.redeem(input.value)).credit;
         input.value = "";
         showCredit();
-        kick(who.querySelector(".credit")!, 1.2);
+        kick(who.querySelector(".credit")!, KICK.toggle);
         render();
       } catch (err) {
         input.setCustomValidity((err as Error).message);

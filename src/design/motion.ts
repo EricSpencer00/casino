@@ -51,6 +51,32 @@ export const SPRING = {
   panel: spring(260, 24, 1.1),
 } as const;
 
+/** Named kick sizes: how hard each kind of thing lands. */
+export const KICK = {
+  refuse: 0.94, // a tap the game declines
+  nudge: 1.04, // a card that can't be selected
+  name: 1.08, // hand name, modifier tile
+  number: 1.14, // any number changing
+  land: 1.1, // the score after a hand that didn't win the blind
+  mult: 1.15, // +mult landing
+  xmult: 1.3, // ×mult landing
+  total: 1.25, // chips × mult becoming the total
+  won: 1.22, // the score crossing the target
+  toggle: 1.2, // a switch or a credit balance
+  end: 1.18, // the final run total
+} as const;
+
+/** Named offsets in px for arrivals. */
+export const OFFSET = {
+  arrive: 12, // a tile or source settling into place
+  calc: 10, // the calc rising into place
+  reroll: 24, // fresh offers dropping in
+  rerollScale: 0.92,
+  emberRise: 34, // ember spark spread
+  emberFall: 60, // ember spark drop
+  emberDrift: 10,
+} as const;
+
 /** Named cubic-béziers for the few tweened values. */
 export const EASE = {
   /** Counting: builds, runs, settles. Every digit place visibly rolls. */

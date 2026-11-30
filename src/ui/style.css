@@ -102,24 +102,27 @@ input { font: inherit; }
 .layer { position: absolute; inset: 0; pointer-events: none; }
 .card {
   position: absolute; left: 0; top: 0; width: var(--card-w); height: var(--card-h);
-  pointer-events: auto; perspective: 600px; will-change: transform; /* ≤13 layers, never churned */
+  pointer-events: auto; will-change: transform; /* one layer per card at rest */
 }
-.card .face, .card .back {
-  position: absolute; inset: 0; border-radius: var(--card-r); backface-visibility: hidden;
-  transition: transform var(--dur-turn) var(--ease-heat);
-}
+/* At rest a card is flat: one face shown, no 3D. The flip exists only while .turning. */
+.card .face, .card .back { position: absolute; inset: 0; border-radius: var(--card-r); }
 .card .face { background: var(--card); border: 1px solid var(--rule); box-shadow: var(--e1); }
-/* Heat glow lives on its own layer and only its opacity animates. Color never interpolates. */
+/* Heat glow lives on its own layer: glow and colour snap together. */
 .card .face::after {
   content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
   border: 1.5px solid var(--heat); box-shadow: 0 0 0 4px var(--heat-glow), var(--e2);
-  opacity: 0; /* heat leaves as one object: glow and colour snap together */
+  opacity: 0;
 }
 .card.hot .face { color: var(--heat); }
 .card.hot .face::after { opacity: 1; }
-.card .back { background: var(--paper) center / cover; border: 1px solid var(--rule); transform: rotateY(180deg); box-shadow: var(--e1); }
-.card.down .face { transform: rotateY(180deg); }
-.card.down .back { transform: rotateY(0); }
+.card .back { display: none; background: var(--paper) center / cover; border: 1px solid var(--rule); box-shadow: var(--e1); }
+.card.down .back { display: block; }
+.card.down:not(.turning) .face { visibility: hidden; }
+.card.turning { perspective: 600px; }
+.card.turning .face, .card.turning .back { display: block; visibility: visible; backface-visibility: hidden; transition: transform var(--dur-turn) var(--ease-heat); }
+.card.turning .back { transform: rotateY(180deg); }
+.card.turning.down .face { transform: rotateY(180deg); }
+.card.turning.down .back { transform: rotateY(0); }
 .card.sel .face { box-shadow: var(--e2); } /* height reads as mass; the lift alone marks selection */
 .card .corner { position: absolute; left: 8%; top: 5%; display: grid; justify-items: center; line-height: 1; }
 .card .rank { font-size: var(--t-hand); font-weight: var(--w-black); font-stretch: var(--wd-tight); }
@@ -134,14 +137,14 @@ input { font: inherit; }
 .act {
   height: 56px; border-radius: 10px; display: grid; place-items: center; align-content: center; gap: 4px;
   font-size: var(--t-hand); font-weight: var(--w-strong); font-stretch: var(--wd-tight); background: var(--ink); color: var(--paper);
-  transition: transform var(--dur-ui) var(--ease-heat), opacity var(--dur-ui);
+  transition: transform var(--dur-ui) var(--ease-heat), opacity var(--dur-ui) var(--ease-snap);
 }
 .act.discard { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .act:active:not(:disabled) { transform: scale(.96); }
 .act:disabled { opacity: .28; }
 .pips { display: flex; gap: 4px; height: 5px; }
 .pips i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.sort { display: grid; place-items: center; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--rule); }
+.sort { display: grid; place-items: center; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--ink); }
 .sort .glyphs { display: flex; gap: 1px; align-items: center; font-weight: var(--w-black); font-stretch: var(--wd-tight); }
 .sort .pip { width: 12px; height: 12px; }
 
@@ -167,7 +170,7 @@ body.felt .panel { background: transparent; }
 .btn {
   height: 52px; padding: 0 var(--s6); border-radius: 10px; font-size: var(--t-hand); font-weight: var(--w-strong); font-stretch: var(--wd-tight);
   background: var(--ink); color: var(--paper); min-width: 160px; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
-  transition: transform var(--dur-ui) var(--ease-heat), opacity var(--dur-ui);
+  transition: transform var(--dur-ui) var(--ease-heat), opacity var(--dur-ui) var(--ease-snap);
 }
 .btn:active:not(:disabled) { transform: scale(.96); }
 .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
@@ -204,6 +207,7 @@ input { height: 52px; border-radius: 10px; border: 1.5px solid var(--ink); paddi
 .payout .pips { color: var(--ink); }
 .wallet { position: absolute; left: 0; top: 0; z-index: 400; transform-origin: 0 0; }
 /* Shop actions use the run screen's controls geometry: Next where Play is, reroll where Discard is. */
+.shop .owned { left: var(--s4); right: var(--s4); }
 .shop .actions {
   position: absolute; left: var(--s4); right: var(--s4); bottom: calc(var(--s5) + env(safe-area-inset-bottom));
   display: grid; grid-template-columns: 1fr 52px 1fr; gap: var(--s2);
@@ -272,16 +276,16 @@ input { height: 52px; border-radius: 10px; border: 1.5px solid var(--ink); paddi
 .rows li .c { color: var(--ink-2); text-align: right; }
 .rows li.won .c { color: var(--heat); }
 
-.legal-link { position: fixed; right: var(--s3); bottom: calc(var(--s1) + env(safe-area-inset-bottom)); z-index: 300; color: var(--ink-3); font-size: var(--t-detail); text-decoration: none; }
+.legal-link { position: fixed; right: var(--s4); bottom: calc(var(--s1) + env(safe-area-inset-bottom)); z-index: 300; color: var(--ink-3); font-size: var(--t-detail); text-decoration: none; }
 .legal-link:hover { color: var(--ink); }
 
 /* Reduced motion: no turning, pressing or sliding. Time and meaning stay (see fx.ts). */
 @media (prefers-reduced-motion: reduce) {
   .card .face, .card .back, .act, .btn, .toggle i::after { transition-duration: 0s !important; }
 }
-html.reduced .card .face, html.reduced .card .back, html.reduced .act, html.reduced .btn, html.reduced .toggle i::after { transition-duration: 0s !important; }
+html.reduced .act, html.reduced .btn, html.reduced .toggle i::after { transition-duration: 0s !important; }
 
 /* Scoring-animation collectibles */
-.burst { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 160; }
-.burst.ember { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--heat); }
+.burst { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; } /* with the floats, under table cards */
+.burst.ember { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--ink); }
 .burst.ink { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--ink); }

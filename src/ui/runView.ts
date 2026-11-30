@@ -1,8 +1,8 @@
 // The run screen. Renders engine state; every change goes through engine.step().
 import { Action, ANTES, BASE, CardId, evaluate, HAND_NAME, MAX_PLAY, modDef, rank, RunState, step, suit } from "../engine";
-import { DUR, reduced, SPRING, stepDuration } from "../design/motion";
+import { DUR, KICK, OFFSET, reduced, SPRING, stepDuration } from "../design/motion";
 import { cardEl, suitSvg } from "./card";
-import { burst, cool, count, dockEdge, fall, fly, glyphBox, heat, kick, LANE, move, set, tween, wait } from "./fx";
+import { burst, cool, count, dockEdge, fall, fly, glyphBox, heat, kick, LANE, move, set, turn, tween, wait } from "./fx";
 import { fmt } from "./format";
 
 export interface RunHooks {
@@ -217,7 +217,7 @@ export class RunView {
 
   private makeCard(c: CardId): HTMLElement {
     const el = cardEl(c, this.hooks.back);
-    el.classList.add("down");
+    if (!reduced()) el.classList.add("down"); // under reduced motion a back carries no meaning: deal face up
     el.onclick = () => this.toggle(c);
     this.layer.appendChild(el);
     this.cards.set(c, el);
@@ -236,7 +236,7 @@ export class RunView {
       order.map(async (c, i) => {
         const el = this.cards.get(c)!;
         await wait(i * DUR.stagger);
-        setTimeout(() => el.classList.remove("down"), DUR.flip * 1000);
+        setTimeout(() => turn(el, false), DUR.flip * 1000);
         await move(el, { ...pos.get(c)!, scale: 1 }, SPRING.deal);
       }),
     );
@@ -249,7 +249,7 @@ export class RunView {
     const i = this.selected.indexOf(c);
     if (i >= 0) this.selected.splice(i, 1);
     else if (this.selected.length < MAX_PLAY) this.selected.push(c);
-    else return void kick(this.cards.get(c)!, 1.04);
+    else return void kick(this.cards.get(c)!, KICK.nudge);
     this.cards.get(c)!.classList.toggle("sel", this.selected.includes(c));
     this.layoutHand();
     this.preview();
@@ -276,10 +276,10 @@ export class RunView {
     if (arriving) {
       // While the table is empty the preview rests over it, next to the hand being built.
       const rest = this.geo.table.h / 2;
-      set(calc, { y: rest + 10 });
+      set(calc, { y: rest + OFFSET.calc });
       move(calc, { y: rest }, SPRING.kick);
     } else if (this.previewType !== ev.type) {
-      kick(this.el.name, 1.08);
+      kick(this.el.name, KICK.name);
       if (changed) {
         kick(this.el.chips); // numbers land with a kick (a pulse under reduced motion)
         kick(this.el.mult);
@@ -351,7 +351,7 @@ export class RunView {
       if (st.kind === "base") {
         this.el.chips.textContent = String(st.chips);
         this.el.mult.textContent = fmtMult(st.mult);
-        kick(this.el.name, 1.08);
+        kick(this.el.name, KICK.name);
         kick(this.el.chips);
         kick(this.el.mult);
         await wait(dur);
@@ -367,8 +367,6 @@ export class RunView {
         cool(hotMod);
         hotMod = null;
       }
-      // Mult is red exactly while a mult is being applied: from its float's launch, through the
-      // landing and kick, until the next step that applies no mult.
       // Mult is red while a mult is being applied: this step launches one, or the previous step's
       // is landing and kicking. Decided per step, no timers.
       const prevMult = i > 0 && res.steps[i - 1].kind !== "base" && (!!res.steps[i - 1].dMult || res.steps[i - 1].xMult !== 1);
@@ -397,7 +395,7 @@ export class RunView {
         if (hotMod && hotMod !== tile) cool(hotMod);
         if (multStep) heat(tile); // red is for mult only
         hotMod = tile;
-        kick(tile, 1.08);
+        kick(tile, KICK.name);
       }
       // Each number has a lane: chips floats arrive from the left, mult floats from the right,
       // both over the top of the calc, so no float crosses the other number or the ×.
@@ -421,7 +419,7 @@ export class RunView {
             landed.mult = i;
             this.el.mult.textContent = fmtMult(st.mult);
 
-            kick(this.el.mult, st.xMult !== 1 ? 1.3 : 1.15);
+            kick(this.el.mult, st.xMult !== 1 ? KICK.xmult : KICK.mult);
           }),
         );
       }
@@ -450,14 +448,15 @@ export class RunView {
     const c0 = glyphBox(this.el.chips, this.root);
     tween(this.el.x, { scale: 0 }, DUR.collapse / 2);
     tween(this.el.mult, { scale: 0 }, DUR.collapse / 2);
-    await wait(reduced() ? 0 : (DUR.collapse / 2) * 0.35); // swap at ~0.3 scale: the chips never stand alone
+    // Swap at ~0.3 scale so the chips never stand alone; under reduced motion, in the same task.
+    if (!reduced()) await wait((DUR.collapse / 2) * 0.35);
     this.el.chips.textContent = fmt(res.total);
     calc.classList.add("total");
     // FLIP: the chips spring from where they were to the centre, never re-flow in one frame.
     const c1 = glyphBox(this.el.chips, this.root);
     set(this.el.chips, { x: c0.x + c0.w - (c1.x + c1.w) });
     move(this.el.chips, { x: 0 }, SPRING.kick);
-    kick(this.el.chips, 1.25);
+    kick(this.el.chips, KICK.total);
     await wait(DUR.handoff);
 
     // 4. The calc counts down while the score counts up; the table falls away meanwhile.
@@ -484,7 +483,7 @@ export class RunView {
           crossed = true;
           scoreEl.parentElement!.classList.add("won");
           this.el.goal.classList.add("met");
-          kick(scoreEl, 1.22);
+          kick(scoreEl, KICK.won);
         }
       },
       DUR.count,
@@ -494,7 +493,7 @@ export class RunView {
     set(this.el.x, { scale: 1 });
     set(this.el.mult, { scale: 1 });
     calc.classList.remove("live", "total");
-    kick(scoreEl, won ? 1.12 : 1.1);
+    kick(scoreEl, KICK.land);
     this.el.bucks.textContent = String(next.bucks - (next.payout?.total ?? 0));
     await sweep;
     this.state = next;
@@ -503,7 +502,7 @@ export class RunView {
       // Dwell on the win with the hand in place, then the hand leaves and the shop rises under it.
       await wait(DUR.won);
       this.toShoe();
-      await wait(DUR.land);
+      if (!reduced()) await wait(DUR.land); // the panel rises under the leaving hand; with no rise, one cut
       this.busy = false;
       if (next.phase === "won") this.hooks.onEnd(this);
       else this.hooks.onShop(this);
@@ -559,7 +558,7 @@ export class RunView {
       cards.map((c, i) => {
         const el = this.cards.get(c)!;
         el.classList.remove("sel");
-        el.classList.add("down");
+        turn(el, true);
         return fall(el, { y: H + 60, rotate: 14 + i * 6 }, i * DUR.stagger).then(() => {
           el.remove();
           this.cards.delete(c);
@@ -583,7 +582,7 @@ export class RunView {
     this.selected = [];
     await Promise.all(
       leaving.map((el, i) => {
-        el.classList.add("down");
+        turn(el, true);
         return move(el, { ...shoe, scale: 0.9 }, SPRING.settle, i * DUR.stagger).then(() => el.remove());
       }),
     );

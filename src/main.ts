@@ -70,7 +70,7 @@ else goHome();
 // Test hooks: the engine is open source; these expose nothing the engine doesn't.
 (window as any).__eb = {
   state: () => view?.state,
-  idle: () => !view || view.idle || !!document.querySelector(".panel"),
+  idle: () => (!view || view.idle || !!document.querySelector(".panel")) && !document.querySelector("[data-paying]"),
   best: () => (view ? bestPlay(view.state).cards : []),
   bot: (): Action | null => (view ? botAction(view.state) : null),
 };

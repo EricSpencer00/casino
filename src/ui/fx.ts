@@ -6,7 +6,7 @@
 // Reduced motion removes movement, never time or meaning: springs become instant sets,
 // dwell stays, numbers step visibly, and every change gets an opacity pulse.
 import { animate } from "motion";
-import { DUR, EASE, reduced, SPRING, SpringSpec } from "../design/motion";
+import { DUR, EASE, KICK, OFFSET, reduced, SPRING, SpringSpec } from "../design/motion";
 
 export type Props = { x?: number; y?: number; rotate?: number; scale?: number };
 type T = Required<Props>;
@@ -57,7 +57,7 @@ export function pulse(el: HTMLElement) {
 }
 
 /** A kick: the element jumps and settles back. Numbers landing, tiles firing. */
-export async function kick(el: HTMLElement, amount = 1.14): Promise<void> {
+export async function kick(el: HTMLElement, amount: number = KICK.number): Promise<void> {
   if (reduced()) return pulse(el);
   const base = pose.get(el); // posed elements (cards, tiles) kick around their pose
   const at = (k: number) => (base ? css({ ...base, scale: base.scale * k }) : `scale(${k})`);
@@ -146,7 +146,7 @@ export const LANE = { dx: 40, gap: 8, clear: 16 };
 export type Pt = { x: number; y: number };
 export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () => Pt, ceiling: number, text: string, hot: boolean, side: -1 | 1, budget: number, under = false) {
   const prev = inFlight.get(key);
-  if (prev) absorb(prev, 0);
+  if (prev) absorb(prev, 0, DUR.scoreStepMin * (1 - FLIGHT));
   const f = document.createElement("div");
   f.className = "float" + (hot ? " heat" : "") + (side < 0 ? " l" : " r"); // shrinks toward the number's side
   f.innerHTML = `<span>${text}</span>`;
@@ -167,7 +167,7 @@ export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () =>
   // so a number changes while its source is still hot. Decelerating ease: arrival is the rest.
   // `under`: the source sits beneath the destination (shop payouts), so the first leg runs level
   // until the float is clear of the destination's side, then it rises.
-  const legs = under ? 3 : 2;
+  const legs = 2;
   const leg = (budget * FLIGHT) / legs;
   // Size without layout: floats are one tabular line at --t-hand.
   const em = parseFloat(getComputedStyle(f.firstElementChild as Element).fontSize) || 20; // style, not layout
@@ -176,15 +176,17 @@ export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () =>
   set(f, { ...from, scale: 0.7 });
   const d0 = dock();
   if (under) {
+    // Level until clear of the destination, then straight up into the dock: nothing above to avoid.
     await glide(f, { x: d0.x + side * (LANE.dx + w / 2), y: from.y, scale: 1 }, leg);
     if (!f.isConnected || inFlight.get(key) !== f) return done();
+  } else {
+    await glide(f, { x: d0.x + side * (LANE.dx + w / 2), y: ceiling - h / 2 - LANE.gap, scale: 1 }, leg);
+    if (!f.isConnected || inFlight.get(key) !== f) return done();
   }
-  await glide(f, { x: d0.x + side * (LANE.dx + w / 2), y: ceiling - h / 2 - LANE.gap, scale: 1 }, leg);
-  if (!f.isConnected || inFlight.get(key) !== f) return done();
   const d = dock();
   await glide(f, { x: d.x + side * (w / 2 + LANE.gap), y: d.y, scale: 1.05 }, leg);
   done();
-  absorb(f, 0); // shrinks in place: clear of the digits and of the next float's lane
+  absorb(f, 0, Math.min(DUR.absorb, budget * (1 - FLIGHT))); // done before the next float to this dock lands
 }
 
 /** Fraction of a scoring step a float may spend in the air. */
@@ -199,7 +201,7 @@ function glide(el: HTMLElement, p: Props, duration: number): Promise<void> {
 }
 
 /** A float is absorbed by its number: slides into the edge, shrinks, fades. Never pops. */
-function absorb(f: HTMLElement, dx: number) {
+function absorb(f: HTMLElement, dx: number, duration: number = DUR.absorb) {
   if (!f.isConnected || f.dataset.absorbing) return;
   f.dataset.absorbing = "1";
   const t = pose.get(f) ?? ID;
@@ -207,8 +209,10 @@ function absorb(f: HTMLElement, dx: number) {
   if (dx) f.style.transform = css(target(f, { x: t.x + dx }));
   // The label shrinks toward the number's side (transform-origin per side in CSS) and fades.
   const span = f.firstElementChild as HTMLElement;
-  animate(f, { opacity: [1, 0] }, { duration: DUR.absorb, ease: [...EASE.snap] } as any);
-  animate(span, { transform: ["translate(-50%, -50%) scale(1)", "translate(-50%, -50%) scale(0.4)"] }, { duration: DUR.absorb, ease: [...EASE.snap] } as any).then(() => f.remove());
+  // Red is absorbed by scale alone (fading red would pass through pink); ink may also fade.
+  const red = f.classList.contains("heat");
+  if (!red) animate(f, { opacity: [1, 0] }, { duration, ease: [...EASE.snap] } as any);
+  animate(span, { transform: ["translate(-50%, -50%) scale(1)", `translate(-50%, -50%) scale(${red ? 0 : 0.4})`] }, { duration, ease: [...EASE.snap] } as any).then(() => f.remove());
 }
 
 /** Tween to a pose without overshoot: for collapses that must stop exactly at zero. */
@@ -225,7 +229,8 @@ export function tween(el: HTMLElement, p: Props, duration: number): Promise<void
 
 /**
  * Scoring-animation collectibles. Cosmetic only: they decorate a card that is already scoring.
- * Ember: sparks thrown up and pulled down by gravity. Ink: a ring that spreads and thins.
+ * Ember: ink sparks thrown from the card's lower edge, pulled down by gravity. Ink: a ring
+ * that spreads and thins. Both in ink: red belongs to the scoring itself, never to decoration.
  * Nothing under reduced motion.
  */
 export function burst(layer: HTMLElement, kind: string, at: Pt) {
@@ -244,8 +249,26 @@ export function burst(layer: HTMLElement, kind: string, at: Pt) {
     layer.appendChild(e);
     set(e, at);
     const a = -Math.PI / 2 + ((k - (EMBERS - 1) / 2) / EMBERS) * Math.PI * 0.9;
-    const peak = { x: at.x + Math.cos(a) * 34, y: at.y + Math.sin(a) * 34 };
-    move(e, peak, SPRING.kick).then(() => fall(e, { x: peak.x + Math.cos(a) * 10, y: peak.y + 60, scale: 0.4 })).then(() => e.remove());
+    // Sparks leave the card's lower edge and fall away below it: never across the float lane.
+    const peak = { x: at.x + Math.cos(a) * OFFSET.emberRise, y: at.y - Math.abs(Math.sin(a)) * OFFSET.emberRise * 0.4 };
+    move(e, peak, SPRING.kick).then(() => fall(e, { x: peak.x + Math.cos(a) * OFFSET.emberDrift, y: peak.y + OFFSET.emberFall, scale: 0.4 })).then(() => e.remove());
   }
 }
 const EMBERS = 6;
+
+/**
+ * Turn a card face up or face down. The 3D flip exists only while turning; at rest a card is
+ * one flat layer (no backface or preserve-3d compositing). Instant under reduced motion.
+ */
+export function turn(el: HTMLElement, down: boolean) {
+  if (el.classList.contains("down") === down) return;
+  if (reduced()) {
+    el.classList.toggle("down", down);
+    return;
+  }
+  el.classList.add("turning");
+  requestAnimationFrame(() => {
+    el.classList.toggle("down", down);
+    setTimeout(() => el.classList.remove("turning"), DUR.turn * 1000);
+  });
+}

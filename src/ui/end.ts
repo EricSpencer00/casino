@@ -1,7 +1,7 @@
 // Run end: the number, the seed (provably fair), and what's next.
 import { ANTES, BLINDS_PER_ANTE } from "../engine";
 import { DESIGN } from "../collectibles";
-import { SPRING } from "../design/motion";
+import { DUR, KICK, SPRING } from "../design/motion";
 import { api, token } from "../api";
 import { count, kick, move, set } from "./fx";
 import { fmt } from "./format";
@@ -34,8 +34,8 @@ export function openEnd(v: RunView, host: HTMLElement, go: (to: "home" | "replay
 
   set(p, { y: host.clientHeight });
   move(p, { y: 0 }, SPRING.panel).then(async () => {
-    await count(0, s.stats.total, (x) => (q(".score .n").textContent = fmt(x)), 1.1);
-    kick(q(".score .n"), 1.18);
+    await count(0, s.stats.total, (x) => (q(".score .n").textContent = fmt(x)), DUR.count);
+    kick(q(".score .n"), KICK.end);
   });
 
   const post = q(".post");

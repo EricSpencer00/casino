@@ -1,10 +1,7 @@
 // The shop between blinds. Renders engine state; every change is an engine action.
 import { MAX_MODS, modDef, modPrice, rerollCost, sellPrice } from "../engine";
-import { DUR, reduced, SPRING } from "../design/motion";
-import { dockEdge, fly, kick, move, pulse, set, wait } from "./fx";
-
-/** The purse's line height in px is its font size (line-height: 1). */
-const LINE = 112;
+import { DUR, KICK, OFFSET, reduced, SPRING } from "../design/motion";
+import { dockEdge, fly, glyphBox, kick, move, pulse, set, wait } from "./fx";
 import type { RunView } from "./runView";
 
 export function openShop(v: RunView, host: HTMLElement): Promise<void> {
@@ -22,6 +19,16 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       </div>`;
     host.appendChild(p);
     const q = <T extends HTMLElement = HTMLElement>(s: string) => p.querySelector(s) as T;
+    // One rack: the shop's rack sits exactly where the run's rack is; purse and offers centre above it.
+    {
+      const rr = v.root.querySelector(".rack")!.getBoundingClientRect();
+      const hr0 = host.getBoundingClientRect();
+      const top = rr.top - hr0.top;
+      const owned = q(".owned");
+      owned.style.position = "absolute";
+      owned.style.top = top + "px";
+      p.style.paddingBottom = hr0.height - top + "px";
+    }
     let selling: number | null = null;
 
     // `purse` is what the player has been shown so far: offers light up as payouts land.
@@ -66,7 +73,7 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       });
       const rc = rerollCost(s);
       q(".reroll b").textContent = String(rc);
-      q<HTMLButtonElement>(".reroll").disabled = s.bucks < rc;
+      q<HTMLButtonElement>(".reroll").disabled = have < rc;
       q(".purse .n").textContent = String(have);
     };
     /** On a payout landing only affordability changes: toggle, don't rebuild. */
@@ -80,11 +87,20 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
     };
     const bump = () => kick(q(".purse .n"));
 
+    // While payouts are landing, a tap lands the rest at once; the next tap acts.
+    let paying = false;
+    let skip = false;
+    const busyPaying = () => {
+      if (!paying) return false;
+      skip = true;
+      return true;
+    };
     const buy = async (slot: number, tile: HTMLElement) => {
+      if (busyPaying()) return;
       const id = v.state.shop.offers[slot];
       if (!id) return;
       if (v.state.bucks < modPrice(id) || v.state.mods.length >= MAX_MODS) {
-        kick(tile, 0.94);
+        kick(tile, KICK.refuse);
         return;
       }
       v.dispatch({ t: "buy", slot });
@@ -98,15 +114,17 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
     };
 
     q(".reroll").onclick = async () => {
+      if (busyPaying()) return;
       if (v.state.bucks < rerollCost(v.state)) return;
       v.dispatch({ t: "reroll" });
       render();
       bump();
       const tiles = [...p.querySelectorAll<HTMLElement>(".offer")];
-      tiles.forEach((t) => set(t, { y: -24, scale: 0.92 }));
-      await Promise.all(tiles.map((t, i) => move(t, { y: 0, scale: 1 }, SPRING.deal, i * 0.05)));
+      tiles.forEach((t) => set(t, { y: -OFFSET.reroll, scale: OFFSET.rerollScale }));
+      await Promise.all(tiles.map((t, i) => move(t, { y: 0, scale: 1 }, SPRING.deal, i * DUR.stagger)));
     };
     q(".next").onclick = async () => {
+      if (busyPaying()) return;
       await move(p, { y: p.clientHeight }, SPRING.panel);
       p.remove();
       done();
@@ -166,7 +184,7 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
         payout.style.visibility = "";
         if (reduced()) pulse(purseN);
         for (const [i, t] of [...payout.children, ...owned.children].entries()) {
-          set(t as HTMLElement, { y: 12 });
+          set(t as HTMLElement, { y: OFFSET.arrive });
           move(t as HTMLElement, { y: 0 }, SPRING.deal, i * DUR.stagger);
         }
       });
@@ -177,28 +195,38 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       const layer = p;
       const pb = () => p.getBoundingClientRect();
       // Nearest the purse pays first: a level run never crosses a source still waiting.
-      for (const src of [...q(".payout").querySelectorAll<HTMLElement>(".src")].reverse()) {
+      paying = true;
+      p.dataset.paying = "1";
+      const srcs = [...q(".payout").querySelectorAll<HTMLElement>(".src")].reverse();
+      let remaining = pay.total;
+      for (const src of srcs) {
         const n = Number(src.querySelector("b")!.textContent);
         const sb = src.getBoundingClientRect();
         const o = pb();
-        if (reduced()) {
+        if (skip) {
+          // landed at once by a tap
+        } else if (reduced()) {
           // The source stays put and pulses; it goes on the same tick the purse changes.
           pulse(src);
           await wait(DUR.scoreStep);
         } else {
           (src.querySelector("b") as HTMLElement).style.visibility = "hidden"; // the number leaves; its source glyph stays until it lands
           const dock = dockEdge(purseN, layer, 1, String(shown + n));
-          await fly(layer, "purse", { x: sb.left - o.left + sb.width / 2, y: sb.top - o.top + sb.height / 2 }, dock, dock().y - LINE / 2, "+" + n, false, 1, DUR.scoreStep, true);
+          await fly(layer, "purse", { x: sb.left - o.left + sb.width / 2, y: sb.top - o.top + sb.height / 2 }, dock, glyphBox(purseN, layer).y, "+" + n, false, 1, DUR.scoreStep, true);
         }
         src.style.visibility = "hidden";
-        shown += n;
+        remaining -= n;
+        shown = v.state.bucks - remaining; // the engine is the truth; the purse shows what has landed
         purseN.textContent = String(shown);
         purseShown = shown;
         dims(shown);
         bump();
-        await wait(DUR.absorb); // the last float is absorbed before the next one rises
+        if (!skip) await wait(DUR.absorb); // the last float is absorbed before the next one rises
       }
       purseShown = null;
+      paying = false;
+      delete p.dataset.paying;
+      render();
       q(".payout").remove(); // positioned out of flow: removing it moves nothing
     })();
   });
