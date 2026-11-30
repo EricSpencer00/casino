@@ -56,7 +56,9 @@ export function openEnd(v: RunView, host: HTMLElement, go: (to: "home" | "replay
     post.innerHTML = `<form class="join"><input name="h" placeholder="handle" autocomplete="nickname" maxlength="20" required><button class="btn">Post</button></form>`;
     post.querySelector("form")!.onsubmit = async (e) => {
       e.preventDefault();
-      const h = (post.querySelector("input") as HTMLInputElement).value.trim();
+      const input = post.querySelector("input") as HTMLInputElement;
+      input.setCustomValidity("");
+      const h = input.value.trim();
       try {
         await api.join(h);
         post.innerHTML = "";
@@ -65,7 +67,11 @@ export function openEnd(v: RunView, host: HTMLElement, go: (to: "home" | "replay
         kick(post.querySelector("input")!);
         (post.querySelector("input") as HTMLInputElement).setCustomValidity((err as Error).message);
         (post.querySelector("input") as HTMLInputElement).reportValidity();
+        setTimeout(() => (post.querySelector("input") as HTMLInputElement)?.setCustomValidity(""), 0); // shown once; never blocks a retry
       }
+    };
+    (post.querySelector("input") as HTMLInputElement).oninput = (e) => {
+      (e.target as HTMLInputElement).setCustomValidity(""); // a failed Post never blocks the next one
     };
   }
 }

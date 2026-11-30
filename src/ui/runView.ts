@@ -119,7 +119,7 @@ export class RunView {
     this.el.score.textContent = fmt(s.score);
     this.setBar(s.score / s.target);
     this.el.goal.classList.remove("met");
-    this.root.querySelector(".boss")!.innerHTML = bossGlyph(s.boss);
+    this.root.querySelector(".board .boss")!.innerHTML = bossGlyph(s.boss);
     this.renderPips();
     this.renderRack();
   }
@@ -172,14 +172,14 @@ export class RunView {
     const tilt = (h * Math.sin((((n - 1) / 2) * FAN_DEG * Math.PI) / 180)) / 2;
     const gap = n > 1 ? Math.min(w * 1.04, (z.w - w - 2 * tilt) / (n - 1)) : 0;
     const x0 = z.x + (z.w - (gap * (n - 1) + w)) / 2;
-    const base = z.y + z.h - h; // flat baseline
+    const base = z.y + z.h - h - ((n - 1) / 2) ** 2 * h * FAN_ARC; // flat baseline, with room for the arc's sag
     const out = new Map<CardId, Pos>();
     ids.forEach((c, i) => {
       const o = i - (n - 1) / 2;
       const lifted = this.selected.includes(c);
       out.set(c, {
         x: x0 + i * gap,
-        y: base + o * o * 1.1 - (lifted ? h * 0.32 : 0), // lift is a pure translate: the fan stays one fan
+        y: base + o * o * h * FAN_ARC - (lifted ? h * 0.32 : 0), // lift is a pure translate: the fan stays one fan
         rotate: o * FAN_DEG,
       });
       const el = this.cards.get(c);
@@ -599,18 +599,23 @@ export class RunView {
 
   /** Enter a fresh blind from state. */
   async enterBlind() {
+    this.busy = true; // no selection while cards are still in the air
     this.root.querySelector(".score")!.classList.remove("won");
     this.el.calc.classList.remove("on", "live", "total");
     this.clearCards();
     this.renderHud();
     this.measure();
     await this.deal();
+    this.busy = false;
     this.updateButtons();
   }
 }
 
 /** z-index of the scoring table card: above other table cards (10 + position), under floats. */
 const Z_HOT = 60;
+
+/** Fan arc: how far each card sags per position² from the centre, as a fraction of card height. */
+const FAN_ARC = 0.011;
 
 /** Degrees of rotation between neighbouring cards in the hand fan. */
 const FAN_DEG = 1.8;

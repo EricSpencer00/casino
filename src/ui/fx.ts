@@ -20,8 +20,33 @@ const target = (el: HTMLElement, p: Props): T => {
   return t;
 };
 
-/** Set transform immediately, cancelling anything in flight. */
+/** Each new set/move/fall on an element bumps its generation; a superseded one never writes back. */
+const gen = new WeakMap<HTMLElement, number>();
+const bump = (el: HTMLElement) => {
+  const g = (gen.get(el) ?? 0) + 1;
+  gen.set(el, g);
+  return g;
+};
+
+/** The element's on-screen pose right now (mid-animation included), from its computed matrix. */
+function live(el: HTMLElement): string | null {
+  if (!el.getAnimations().length) return null;
+  const m = getComputedStyle(el).transform;
+  if (!m || m === "none") return null;
+  const v = m.match(/matrix\(([^)]+)\)/)?.[1].split(",").map(Number);
+  if (!v || v.length !== 6) return null;
+  const [a, b, , , e, f] = v;
+  return css({ x: e, y: f, rotate: (Math.atan2(b, a) * 180) / Math.PI, scale: Math.hypot(a, b) });
+}
+
+/** Motion's handle for the element's current transform animation (it may run off WAAPI). */
+const running = new WeakMap<HTMLElement, { cancel: () => void }>();
+
+/** Set transform immediately, cancelling anything in flight, WAAPI or not. */
 export function set(el: HTMLElement, p: Props) {
+  bump(el);
+  running.get(el)?.cancel();
+  running.delete(el);
   for (const a of el.getAnimations()) a.cancel();
   el.style.transform = css(target(el, p));
 }
@@ -32,9 +57,15 @@ export function move(el: HTMLElement, p: Props, spring: SpringSpec, delay = 0): 
     set(el, p);
     return Promise.resolve();
   }
+  // Explicit from-keyframe in the same function list: Motion never has to blend a matrix.
+  const from = live(el) ?? css(pose.get(el) ?? ID);
   const to = css(target(el, p));
-  return animate(el, { transform: to }, { ...spring, delay }).then(() => {
-    el.style.transform = to;
+  const g = bump(el);
+  running.get(el)?.cancel();
+  const ctl = animate(el, { transform: [from, to] }, { ...spring, delay });
+  running.set(el, ctl);
+  return ctl.then(() => {
+    if (gen.get(el) === g) el.style.transform = to;
   });
 }
 
@@ -44,9 +75,14 @@ export function fall(el: HTMLElement, p: Props, delay = 0): Promise<void> {
     set(el, p);
     return Promise.resolve();
   }
+  const from = live(el) ?? css(pose.get(el) ?? ID);
   const to = css(target(el, p));
-  return animate(el, { transform: to }, { duration: DUR.fall, ease: [...EASE.fall], delay } as any).then(() => {
-    el.style.transform = to;
+  const g = bump(el);
+  running.get(el)?.cancel();
+  const ctl = animate(el, { transform: [from, to] }, { duration: DUR.fall, ease: [...EASE.fall], delay } as any);
+  running.set(el, ctl);
+  return ctl.then(() => {
+    if (gen.get(el) === g) el.style.transform = to;
   });
 }
 

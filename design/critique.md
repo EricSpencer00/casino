@@ -221,3 +221,23 @@ The regressions all came from timers and duplicated logic, so the fixes remove b
 | 5 | Payout row jammed between coin and offers | Equal gaps above and below the row |
 | 6 | Purse coin outweighed the number | Coins are cap height |
 | 7 | A won score kicked twice, the second with the wrong size | One kick on the crossing frame |
+
+## Round 16 — **no defects found** (second clean round); 4 composition/polish items queued
+
+Shop offers into the hand band; purse FLIP when it gains a digit; floats whose source sits directly under the numbers take the level route; a reduced-motion cue for numbers that are already red.
+
+## QA pass (separate agent, full playthrough at 412/360/768 and landscape) — 11 bugs, all fixed
+
+| # | Bug | Fix |
+|---|-----|-----|
+| 1 | Shop accepted buys before payouts started; purse could show −1 | The shop is "paying" from the moment it opens; any tap lands the remaining payouts first; sell guarded too |
+| 2 | A card tapped mid-deal was selected but stayed down | The run is busy while a blind is dealt |
+| 3 | Boss rule rendered inside the HUD's boss diamond | Selector scoped to the board slot |
+| 4 | A failed Post blocked every later Post | Validity cleared after it's shown and on input |
+| 5 | Resizing mid-animation left a card at the old layout | Each element's animation has a generation and a cancellable handle; a superseded animation never writes back |
+| 6 | Shop rack overlapped actions after a resize | Shop re-places its rack on resize |
+| 7 | Phone landscape hid the hand and controls | Short-viewport sizing by height; fan arc scales with card size and is reserved in the hand row |
+| 8 | "Invalid keyframe value for property transform" when interrupting a deal | Every transform animation starts from an explicit keyframe read from the live matrix |
+| 9 | Offer rule text ran into the price at 360 px | Offer is a column; price sits at the bottom of the flow |
+| 10 | Raw "Failed to fetch" shown | Network failures read "offline" |
+| 11 | Board's Hard toggle lacked `aria-pressed` | Added |

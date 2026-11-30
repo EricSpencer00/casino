@@ -18,9 +18,10 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
         <button class="btn ghost reroll" aria-label="Reroll"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 3v6h-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="coin"></span><b></b></button>
       </div>`;
     host.appendChild(p);
+    p.dataset.paying = "1";
     const q = <T extends HTMLElement = HTMLElement>(s: string) => p.querySelector(s) as T;
     // One rack: the shop's rack sits exactly where the run's rack is; purse and offers centre above it.
-    {
+    const place = () => {
       const rr = v.root.querySelector(".rack")!.getBoundingClientRect();
       const hr0 = host.getBoundingClientRect();
       const top = rr.top - hr0.top;
@@ -28,7 +29,9 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       owned.style.position = "absolute";
       owned.style.top = top + "px";
       p.style.paddingBottom = hr0.height - top + "px";
-    }
+    };
+    place();
+    window.addEventListener("resize", place);
     let selling: number | null = null;
 
     // `purse` is what the player has been shown so far: offers light up as payouts land.
@@ -59,6 +62,7 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
         t.className = "mod" + (selling === i ? " open selling" : "");
         t.innerHTML = `<b>${d.name}</b><span class="rule">${d.rule}</span>${selling === i ? `<span class="sell"><span class="coin"></span>+${sellPrice(m.id)}</span>` : ""}`;
         t.onclick = () => {
+          if (busyPaying()) return;
           if (selling === i) {
             v.dispatch({ t: "sell", index: i });
             selling = null;
@@ -88,7 +92,7 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
     const bump = () => kick(q(".purse .n"));
 
     // While payouts are landing, a tap lands the rest at once; the next tap acts.
-    let paying = false;
+    let paying = true; // from the moment the panel opens until the last payout lands
     let skip = false;
     const busyPaying = () => {
       if (!paying) return false;
@@ -126,6 +130,7 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
     q(".next").onclick = async () => {
       if (busyPaying()) return;
       await move(p, { y: p.clientHeight }, SPRING.panel);
+      window.removeEventListener("resize", place);
       p.remove();
       done();
     };
@@ -195,7 +200,6 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       const layer = p;
       const pb = () => p.getBoundingClientRect();
       // Nearest the purse pays first: a level run never crosses a source still waiting.
-      paying = true;
       p.dataset.paying = "1";
       const srcs = [...q(".payout").querySelectorAll<HTMLElement>(".src")].reverse();
       let remaining = pay.total;

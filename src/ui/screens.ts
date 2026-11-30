@@ -192,7 +192,7 @@ export const backUrl = () => base + (DESIGN.get(equipped("back"))?.asset ?? "bac
 export async function board(host: HTMLElement, back: () => void) {
   const day = new Date().toISOString().slice(0, 10);
   let hard = prefs.get("hard", "0") === "1";
-  const p = panel(host, "leaders", `<button class="x" aria-label="Close">←</button><div class="head"><b>${day}</b><button class="toggle ${hard ? "on" : ""}"><i></i>Hard</button></div><ol class="rows"></ol>`);
+  const p = panel(host, "leaders", `<button class="x" aria-label="Close">←</button><div class="head"><b>${day}</b><button class="toggle ${hard ? "on" : ""}" aria-pressed="${hard}"><i></i>Hard</button></div><ol class="rows"></ol>`);
   p.querySelector<HTMLElement>(".x")!.onclick = () => {
     p.remove();
     back();
@@ -212,6 +212,7 @@ export async function board(host: HTMLElement, back: () => void) {
   t.onclick = () => {
     hard = !hard;
     t.classList.toggle("on", hard);
+    t.setAttribute("aria-pressed", String(hard));
     load();
   };
   load();
