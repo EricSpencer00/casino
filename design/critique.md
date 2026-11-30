@@ -209,3 +209,15 @@ The regressions all came from timers and duplicated logic, so the fixes remove b
 | 3 | Shop payouts zigzagged above the purse | Under-flights go level, then straight into the dock |
 | 4 | Sort key had a grey hairline | 1.5 px ink, like every other control |
 | 5 | Duplicate comment, stray blank lines | Removed |
+
+## Round 15 — **no defects found**; 7 findings (2 code-level regressions the capture could not show, 5 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Regression: a scored card's z was never restored, so a hot card could tie with earlier ones and lose its left edge | Table cards stack by table position from the throw; one `coolCard()` restores it; only the hot card rises |
+| 2 | Regression: the total's FLIP was overwritten by its kick on the same transform | FLIP on the numbers row (`SPRING.settle`), kick on the number |
+| 3 | Floats rested on the hand-name line | Float ceiling is the hand name's top |
+| 4 | First leg cut across the × and the other number | Three legs: up, across above the name, down into the dock |
+| 5 | Payout row jammed between coin and offers | Equal gaps above and below the row |
+| 6 | Purse coin outweighed the number | Coins are cap height |
+| 7 | A won score kicked twice, the second with the wrong size | One kick on the crossing frame |

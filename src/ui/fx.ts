@@ -167,7 +167,7 @@ export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () =>
   // so a number changes while its source is still hot. Decelerating ease: arrival is the rest.
   // `under`: the source sits beneath the destination (shop payouts), so the first leg runs level
   // until the float is clear of the destination's side, then it rises.
-  const legs = 2;
+  const legs = under ? 2 : 3;
   const leg = (budget * FLIGHT) / legs;
   // Size without layout: floats are one tabular line at --t-hand.
   const em = parseFloat(getComputedStyle(f.firstElementChild as Element).fontSize) || 20; // style, not layout
@@ -180,7 +180,11 @@ export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () =>
     await glide(f, { x: d0.x + side * (LANE.dx + w / 2), y: from.y, scale: 1 }, leg);
     if (!f.isConnected || inFlight.get(key) !== f) return done();
   } else {
-    await glide(f, { x: d0.x + side * (LANE.dx + w / 2), y: ceiling - h / 2 - LANE.gap, scale: 1 }, leg);
+    // Up first, then across above the hand name: no leg crosses the × or the other number.
+    const top = ceiling - h / 2;
+    await glide(f, { x: from.x, y: top, scale: 1 }, leg);
+    if (!f.isConnected || inFlight.get(key) !== f) return done();
+    await glide(f, { x: d0.x + side * (LANE.dx + w / 2), y: top, scale: 1 }, leg);
     if (!f.isConnected || inFlight.get(key) !== f) return done();
   }
   const d = dock();

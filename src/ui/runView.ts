@@ -322,7 +322,12 @@ export class RunView {
     cards.forEach((c) => this.cards.get(c)!.classList.remove("sel"));
     this.state = { ...next, hand: prev.hand.filter((c) => !cards.includes(c)) };
     this.layoutHand();
-    cards.forEach((c, i) => move(this.cards.get(c)!, { ...this.tablePos.get(c)!, scale: 1 }, SPRING.throw, i * DUR.stagger));
+    cards.forEach((c, i) => {
+      const el = this.cards.get(c)!;
+      el.dataset.z = String(10 + i); // on the table, stacking is by table position
+      el.style.zIndex = el.dataset.z;
+      move(el, { ...this.tablePos.get(c)!, scale: 1 }, SPRING.throw, i * DUR.stagger);
+    });
     move(this.el.calc, { y: 0 }, SPRING.kick); // up out of the table's way while the cards are in the air
     await wait(DUR.land + cards.length * DUR.stagger);
     for (const c of res.muted) this.cards.get(c)!.classList.add("muted");
@@ -346,7 +351,8 @@ export class RunView {
     // name above and the × between. The dock is the edge the number will have AFTER this float
     // lands, kick included: digits are tabular, so the growth is (new − old length) × 1ch.
     const edge = (el: HTMLElement, side: -1 | 1, next: string) => dockEdge(el, this.root, side, next);
-    const ceiling = glyphBox(this.el.chips, this.root).y;
+    // Floats wait above the hand name, never on its line.
+    const ceiling = glyphBox(this.el.name, this.root).y - LANE.gap;
     for (const [i, st] of res.steps.entries()) {
       if (st.kind === "base") {
         this.el.chips.textContent = String(st.chips);
@@ -360,7 +366,7 @@ export class RunView {
       const multStep = !!st.dMult || st.xMult !== 1;
       // Heat belongs to the step's own source. A card stays hot only for modifiers it triggered.
       if (hot && (hot as HTMLElement).dataset.card !== String(st.card)) {
-        cool(hot);
+        coolCard(hot as HTMLElement);
         hot = null;
       }
       if (st.kind === "card" && hotMod) {
@@ -375,14 +381,10 @@ export class RunView {
       const tile = st.kind === "mod" ? (this.el.rack.querySelector(`.mod[data-i="${st.mod}"]`) as HTMLElement | null) : null;
       if (st.kind === "card" && st.card !== undefined) {
         const el = this.cards.get(st.card)!;
-        if (hot && hot !== el) {
-          cool(hot);
-          (hot as HTMLElement).style.zIndex = (hot as HTMLElement).dataset.z ?? "";
-        }
+        if (hot && hot !== el) coolCard(hot as HTMLElement);
         heat(el);
         // The scoring card rises above the other table cards (still under floats) so its whole frame shows.
-        el.dataset.z = el.style.zIndex;
-        el.style.zIndex = "60";
+        el.style.zIndex = String(Z_HOT);
         hot = el;
         if (document.body.dataset.anim) {
           const c = this.cardBox(st.card);
@@ -436,7 +438,7 @@ export class RunView {
     }
     if (hot) {
       cool(hot);
-      (hot as HTMLElement).style.zIndex = (hot as HTMLElement).dataset.z ?? "";
+      coolCard(hot as HTMLElement);
     }
     if (hotMod) cool(hotMod);
     await wait(DUR.scoreStepMin);
@@ -454,8 +456,9 @@ export class RunView {
     calc.classList.add("total");
     // FLIP: the chips spring from where they were to the centre, never re-flow in one frame.
     const c1 = glyphBox(this.el.chips, this.root);
-    set(this.el.chips, { x: c0.x + c0.w - (c1.x + c1.w) });
-    move(this.el.chips, { x: 0 }, SPRING.kick);
+    // FLIP on the row, kick on the number: two transforms, two elements, nothing overwritten.
+    set(this.el.cm, { x: c0.x + c0.w - (c1.x + c1.w) });
+    move(this.el.cm, { x: 0 }, SPRING.settle);
     kick(this.el.chips, KICK.total);
     await wait(DUR.handoff);
 
@@ -493,7 +496,7 @@ export class RunView {
     set(this.el.x, { scale: 1 });
     set(this.el.mult, { scale: 1 });
     calc.classList.remove("live", "total");
-    kick(scoreEl, KICK.land);
+    if (!won) kick(scoreEl, KICK.land); // a won blind already kicked on the crossing frame
     this.el.bucks.textContent = String(next.bucks - (next.payout?.total ?? 0));
     await sweep;
     this.state = next;
@@ -606,8 +609,17 @@ export class RunView {
   }
 }
 
+/** z-index of the scoring table card: above other table cards (10 + position), under floats. */
+const Z_HOT = 60;
+
 /** Degrees of rotation between neighbouring cards in the hand fan. */
 const FAN_DEG = 1.8;
+
+/** A scored card cools and drops back to its table position. */
+function coolCard(el: HTMLElement) {
+  cool(el);
+  el.style.zIndex = el.dataset.z ?? "";
+}
 
 export const fmtMult = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(2).replace(/0$/, ""));
 

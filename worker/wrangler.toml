@@ -9,5 +9,5 @@ ALLOWED_ORIGINS = "https://ericspencer.us,http://localhost:5177,http://127.0.0.1
 [[d1_databases]]
 binding = "DB"
 database_name = "ericbucks"
-database_id = "REPLACE_AFTER_wrangler_d1_create"
+database_id = "13ca602a-cda4-4e6c-bb05-6b14a9258bf1"
 # Secrets (Eric runs these; never committed): wrangler secret put STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET

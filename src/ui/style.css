@@ -43,7 +43,7 @@ input { font: inherit; }
 .blinds i.boss { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); }
 .bucks { display: flex; align-items: center; gap: 6px; font-size: var(--t-hand); font-weight: var(--w-strong); }
 .bucks .n { display: inline-block; text-align: right; }
-.coin { width: 1em; height: 1em; background: var(--coin) center / contain no-repeat; display: inline-block; flex: none; }
+.coin { width: 0.78em; height: 0.78em; /* cap height: the number outweighs the coin */ background: var(--coin) center / contain no-repeat; display: inline-block; flex: none; }
 
 .board { grid-area: board; display: grid; justify-items: center; contain: layout; }
 .boss { height: 22px; font-weight: var(--w-strong); font-stretch: var(--wd-tight); display: flex; align-items: center; }
@@ -198,9 +198,9 @@ input { height: 52px; border-radius: 10px; border: 1.5px solid var(--ink); paddi
 .shop { align-content: center; padding-bottom: calc(56px + 2 * var(--s5)); }
 .shop .float { z-index: 10; }
 .purse { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-score); font-weight: var(--w-black); font-stretch: var(--wd-tight); line-height: 1; }
-.purse { position: relative; margin-bottom: var(--s4); } /* room for the payout row, which sits out of flow */
+.purse { position: relative; margin-bottom: calc(28px + var(--s2) + var(--s3)); } /* payout row + equal gaps above and below it */ /* room for the payout row, which sits out of flow */
 .purse .n { display: inline-block; }
-.payout { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); white-space: nowrap; display: flex; gap: var(--s5); height: 28px; font-size: var(--t-hand); font-weight: var(--w-black); align-items: center; }
+.payout { position: absolute; left: 50%; top: calc(100% + var(--s2)); transform: translateX(-50%); white-space: nowrap; display: flex; gap: var(--s5); height: 28px; font-size: var(--t-hand); font-weight: var(--w-black); align-items: center; }
 .payout .src { display: inline-flex; gap: 6px; align-items: center; }
 .payout .bl { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); display: inline-block; }
 .payout .bl.boss { border-radius: 2px; transform: rotate(45deg); }
