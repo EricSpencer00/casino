@@ -12,7 +12,7 @@ test("full run: 8 antes to the win screen", async ({ page }) => {
     const now = await page.evaluate(() => {
       const eb = (window as any).__eb;
       const s = eb.state();
-      return { act: eb.bot(), idle: eb.idle(), shop: !!document.querySelector(".panel.shop"), at: `${s.phase} ${s.ante}.${s.blind}` };
+      return { act: eb.bot(), idle: eb.idle(), shop: s.phase === "shop" && !!document.querySelector(".panel.shop"), at: `${s.phase} ${s.ante}.${s.blind}` };
     });
     if (i % 20 === 0) console.log(i, now.at, now.idle, now.shop);
     // Act only when the UI is idle: a sequence is never interrupted.
@@ -23,7 +23,7 @@ test("full run: 8 antes to the win screen", async ({ page }) => {
     if (now.shop) {
       // One click per engine action, then wait for the engine to move on.
       const before = await page.evaluate(() => JSON.stringify((window as any).__eb.state().shop) + (window as any).__eb.state().phase);
-      if (now.act?.t === "buy") await page.locator(".offer").nth(now.act.slot).click({ force: true });
+      if (now.act?.t === "buy") await page.locator(".offers .offer").nth(now.act.slot).click({ force: true });
       else await page.locator(".shop .next").click({ force: true });
       await page.waitForFunction((b) => JSON.stringify((window as any).__eb.state().shop) + (window as any).__eb.state().phase !== b, before, { timeout: 10_000 });
       continue;
