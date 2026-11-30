@@ -148,3 +148,27 @@ Also found by the full-run e2e test (not the critic): the won-blind exit cleared
 | 8 | Reduced motion pulsed the untouched "0" on first paint | No cue on mount |
 
 Separately, the full-run Playwright test now passes: seed `e2e-24`, 8 antes, 24 blinds, through the real UI, 3.1 min.
+
+## Round 10 — 6 findings (3 defects, 3 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Regression: shop rack rode up with the panel, vanished, arrived again | Rack hidden before the panel moves |
+| 2 | Regression: reduced motion faded red floats through pink | No opacity cue on any red element (`.hot` or `.heat`) |
+| 3 | Mult turned ink as its new value landed | Mult cools only on its own landing hold, after its kick; chip steps never cool it |
+| 4 | Payout row popped in whole | Payout sources arrive on the rack's stagger |
+| 5 | Absorbing float slid into the next float's lane | Absorbed in place |
+| 6 | Reduced motion: HUD purse hung over the arrived shop | Under reduced motion the purse swaps on the panel's arrival tick, with one cue |
+
+## Round 11 — 6 findings (3 defects, all regressions; 1 composition, 2 polish)
+
+The regressions all came from timers and duplicated logic, so the fixes remove both:
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Reduced motion faded the won score through pink (red came from an ancestor class) | The cue skips any element inside `.hot`, `.heat`, `.won` or `.met` |
+| 2 | Mult blinked ink between mult steps (landing-hold timer expired early) | No timer: at each step start, mult is red iff this step or the previous one applies mult |
+| 3 | Shop purse grew into its own absorbing "+3" (shop dock had no growth prediction) | One `dockEdge()` in fx.ts, used by the calc and the purse |
+| 4 | Blind payout source read as "one pip" | It is the HUD's blind track, this blind filled |
+| 5 | First shop payout cut across the purse coin | Shop payouts run level until clear of the purse, then rise |
+| 6 | Reduced motion: purse/rack reveal slipped past the panel's arrival | Reveal attached before the wait: it lands on the arrival tick |

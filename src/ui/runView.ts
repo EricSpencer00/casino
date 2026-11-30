@@ -2,7 +2,7 @@
 import { Action, ANTES, BASE, CardId, evaluate, HAND_NAME, MAX_PLAY, modDef, rank, RunState, step, suit } from "../engine";
 import { DUR, reduced, SPRING, stepDuration } from "../design/motion";
 import { cardEl, suitSvg } from "./card";
-import { cool, count, fall, fly, glyphBox, heat, kick, LANE, move, set, tween, wait } from "./fx";
+import { burst, cool, count, dockEdge, fall, fly, glyphBox, heat, kick, LANE, move, set, tween, wait } from "./fx";
 import { fmt } from "./format";
 
 export interface RunHooks {
@@ -338,13 +338,7 @@ export class RunView {
     // Floats dock beside their number (chips on its left, mult on its right), clear of the hand
     // name above and the × between. The dock is the edge the number will have AFTER this float
     // lands, kick included: digits are tabular, so the growth is (new − old length) × 1ch.
-    const edge = (el: HTMLElement, side: -1 | 1, next: string) => () => {
-      const b = glyphBox(el, this.root);
-      const cur = el.textContent ?? "";
-      const ch = cur.length ? b.w / cur.length : 0;
-      const grow = Math.max(0, next.length - cur.length) * ch + b.w * (KICK_ROOM - 1);
-      return { x: side < 0 ? b.x - grow : b.x + b.w + grow, y: b.y + b.h / 2 };
-    };
+    const edge = (el: HTMLElement, side: -1 | 1, next: string) => dockEdge(el, this.root, side, next);
     const ceiling = glyphBox(this.el.chips, this.root).y;
     for (const [i, st] of res.steps.entries()) {
       if (st.kind === "base") {
@@ -368,7 +362,10 @@ export class RunView {
       }
       // Mult is red exactly while a mult is being applied: from its float's launch, through the
       // landing and kick, until the next step that applies no mult.
-      if (multStep) heat(this.el.mult);
+      // Mult is red while a mult is being applied: this step launches one, or the previous step's
+      // is landing and kicking. Decided per step, no timers.
+      const prevMult = i > 0 && (!!res.steps[i - 1].dMult || res.steps[i - 1].xMult !== 1);
+      if (multStep || prevMult) heat(this.el.mult);
       else cool(this.el.mult);
       const tile = st.kind === "mod" ? (this.el.rack.querySelector(`.mod[data-i="${st.mod}"]`) as HTMLElement | null) : null;
       if (st.kind === "card" && st.card !== undefined) {
@@ -376,6 +373,10 @@ export class RunView {
         if (hot && hot !== el) cool(hot);
         heat(el);
         hot = el;
+        if (document.body.dataset.anim) {
+          const c = this.cardBox(st.card);
+          burst(this.layer, document.body.dataset.anim, { x: c.x + c.w / 2, y: c.y });
+        }
         const p = this.tablePos.get(st.card)!;
         move(el, { ...p, y: p.y - this.geo.ch * 0.1, scale: 1.06 }, SPRING.kick).then(() => move(el, { ...p, scale: 1 }, SPRING.settle));
       }
@@ -588,9 +589,6 @@ export class RunView {
     this.updateButtons();
   }
 }
-
-/** Headroom for a number's landing kick when docking a float beside it. */
-const KICK_ROOM = 1.3;
 
 /** Degrees of rotation between neighbouring cards in the hand fan. */
 const FAN_DEG = 1.8;

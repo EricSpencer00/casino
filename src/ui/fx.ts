@@ -52,7 +52,7 @@ export function fall(el: HTMLElement, p: Props, delay = 0): Promise<void> {
 
 /** Opacity pulse: the reduced-motion cue that a number changed. */
 export function pulse(el: HTMLElement) {
-  if (el.classList.contains("hot")) return; // turning red is the cue; never fade red through pink
+  if (el.closest(".hot, .heat, .won, .met")) return; // turning red is the cue; never fade red through pink, however red arrived
   animate(el, { opacity: [0.35, 1] }, { duration: DUR.pulse });
 }
 
@@ -110,6 +110,22 @@ export function glyphBox(el: HTMLElement, root: HTMLElement) {
   return { x: g.left - r.left, y: g.top - r.top, w: g.width, h: g.height };
 }
 
+/** Headroom for a number's landing kick when docking a float beside it. */
+export const KICK_ROOM = 1.3;
+
+/**
+ * The dock beside a number, on `side`, for a float that will change it to `next`: the edge the
+ * number will have after it lands, kick included. Digits are tabular: growth is Δlength × 1ch.
+ * One function for every screen, so no dock ever lags its number.
+ */
+export const dockEdge = (el: HTMLElement, root: HTMLElement, side: -1 | 1, next: string) => (): Pt => {
+  const b = glyphBox(el, root);
+  const cur = el.textContent ?? "";
+  const ch = cur.length ? b.w / cur.length : 0;
+  const grow = Math.max(0, next.length - cur.length) * ch + b.w * (KICK_ROOM - 1);
+  return { x: side < 0 ? b.x - grow : b.x + b.w + grow, y: b.y + b.h / 2 };
+};
+
 /** Dwell. Kept under reduced motion: time carries the sequence, not movement. */
 export const wait = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000));
 
@@ -128,7 +144,7 @@ export const LANE = { dx: 40, gap: 8, clear: 16 };
  * key replaces an older one still in the air.
  */
 export type Pt = { x: number; y: number };
-export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () => Pt, ceiling: number, text: string, hot: boolean, side: -1 | 1, budget: number) {
+export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () => Pt, ceiling: number, text: string, hot: boolean, side: -1 | 1, budget: number, under = false) {
   const prev = inFlight.get(key);
   if (prev) absorb(prev, 0);
   const f = document.createElement("div");
@@ -149,17 +165,24 @@ export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () =>
   }
   // Both legs are timed to land inside the step that launched them (FLIGHT of the step budget),
   // so a number changes while its source is still hot. Decelerating ease: arrival is the rest.
-  const leg = (budget * FLIGHT) / 2;
+  // `under`: the source sits beneath the destination (shop payouts), so the first leg runs level
+  // until the float is clear of the destination's side, then it rises.
+  const legs = under ? 3 : 2;
+  const leg = (budget * FLIGHT) / legs;
   const w = f.offsetWidth;
   const h = f.offsetHeight;
   set(f, { ...from, scale: 0.7 });
   const d0 = dock();
+  if (under) {
+    await glide(f, { x: d0.x + side * (LANE.dx + w / 2), y: from.y, scale: 1 }, leg);
+    if (!f.isConnected || inFlight.get(key) !== f) return done();
+  }
   await glide(f, { x: d0.x + side * (LANE.dx + w / 2), y: ceiling - h / 2 - LANE.gap, scale: 1 }, leg);
   if (!f.isConnected || inFlight.get(key) !== f) return done();
   const d = dock();
   await glide(f, { x: d.x + side * (w / 2 + LANE.gap), y: d.y, scale: 1.05 }, leg);
   done();
-  absorb(f, side * (w / 4)); // shrinks toward its own outer edge, away from the digits
+  absorb(f, 0); // shrinks in place: clear of the digits and of the next float's lane
 }
 
 /** Fraction of a scoring step a float may spend in the air. */
@@ -194,3 +217,30 @@ export function tween(el: HTMLElement, p: Props, duration: number): Promise<void
     el.style.transform = to;
   });
 }
+
+/**
+ * Scoring-animation collectibles. Cosmetic only: they decorate a card that is already scoring.
+ * Ember: sparks thrown up and pulled down by gravity. Ink: a ring that spreads and thins.
+ * Nothing under reduced motion.
+ */
+export function burst(layer: HTMLElement, kind: string, at: Pt) {
+  if (reduced() || (kind !== "ember" && kind !== "ink")) return;
+  if (kind === "ink") {
+    const r = document.createElement("i");
+    r.className = "burst ink";
+    layer.appendChild(r);
+    set(r, { ...at, scale: 0.3 });
+    animate(r, { opacity: [1, 0], transform: [css(target(r, { scale: 0.3 })), css(target(r, { scale: 1.6 }))] }, { duration: DUR.cool, ease: [...EASE.heat] } as any).then(() => r.remove());
+    return;
+  }
+  for (let k = 0; k < EMBERS; k++) {
+    const e = document.createElement("i");
+    e.className = "burst ember";
+    layer.appendChild(e);
+    set(e, at);
+    const a = -Math.PI / 2 + ((k - (EMBERS - 1) / 2) / EMBERS) * Math.PI * 0.9;
+    const peak = { x: at.x + Math.cos(a) * 34, y: at.y + Math.sin(a) * 34 };
+    move(e, peak, SPRING.kick).then(() => fall(e, { x: peak.x + Math.cos(a) * 10, y: peak.y + 60, scale: 0.4 })).then(() => e.remove());
+  }
+}
+const EMBERS = 6;

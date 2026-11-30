@@ -1,7 +1,7 @@
 // The shop between blinds. Renders engine state; every change is an engine action.
 import { MAX_MODS, modDef, modPrice, rerollCost, sellPrice } from "../engine";
 import { DUR, reduced, SPRING } from "../design/motion";
-import { fly, glyphBox, kick, move, pulse, set, wait } from "./fx";
+import { dockEdge, fly, glyphBox, kick, move, pulse, set, wait } from "./fx";
 import type { RunView } from "./runView";
 
 export function openShop(v: RunView, host: HTMLElement): Promise<void> {
@@ -117,7 +117,8 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
     purseShown = before;
     render();
     const purseN = q(".purse .n");
-    const blindGlyph = `<i class="bl${v.state.blind === 2 ? " boss" : ""}"></i>`;
+    // The blind's source is the HUD's own blind track, this blind filled: it reads as "this blind".
+    const blindGlyph = `<span class="blinds">${[0, 1, 2].map((b) => `<i class="${b < v.state.blind ? "done" : b === v.state.blind ? "now" : ""}${b === 2 ? " boss" : ""}"></i>`).join("")}</span>`;
     const sources: [number, string][] = [
       [pay.blind, blindGlyph],
       [pay.hands, `<span class="pips">${"<i></i>".repeat(pay.hands)}</span>`],
@@ -146,24 +147,28 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
     const scale = parseFloat(getComputedStyle(purseN).fontSize) / parseFloat(getComputedStyle(hud).fontSize);
     ghost.style.gap = parseFloat(getComputedStyle(purse).columnGap || "8") / scale + "px";
     (async () => {
+      const owned = q(".owned");
+      const payout = q(".payout");
+      owned.style.visibility = "hidden"; // one rack: the run's rack is covered by the rising panel, this one arrives after
+      payout.style.visibility = "hidden";
       p.classList.add("rising"); // the top edge carries an ink shadow only while it moves
       move(p, { y: 0 }, SPRING.panel).then(() => p.classList.remove("rising"));
-      await wait(DUR.land); // the panel's top edge clears the score before the wallet travels
-      const owned = q(".owned");
-      owned.style.visibility = "hidden"; // one rack: the run's rack is covered by the rising panel, this one arrives after
+      if (!reduced()) await wait(DUR.land); // the panel's top edge clears the score before the wallet travels
       const travel = move(ghost, { x: pr.left - hostR.left, y: pr.top - hostR.top, scale }, SPRING.panel); // pr: the purse's resting place
-      await wait(DUR.land); // the wallet's first overshoot: start paying out, don't wait for rest
-      travel.then(() => {
+      const arrived = travel.then(() => {
         purse.style.visibility = "";
         hud.style.visibility = "";
         ghost.remove();
         owned.style.visibility = "";
-        for (const [i, t] of [...owned.children].entries()) {
+        payout.style.visibility = "";
+        if (reduced()) pulse(purseN);
+        for (const [i, t] of [...payout.children, ...owned.children].entries()) {
           set(t as HTMLElement, { y: 12 });
           move(t as HTMLElement, { y: 0 }, SPRING.deal, i * DUR.stagger);
         }
       });
-      await travel;
+      await wait(DUR.land); // the wallet's first overshoot: start paying out, don't wait for rest
+      await arrived;
       await wait(DUR.absorb); // the full payout row reads for a beat before anything leaves it
       let shown = before;
       const layer = p;
@@ -178,11 +183,8 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
           await wait(DUR.scoreStep);
         } else {
           (src.querySelector("b") as HTMLElement).style.visibility = "hidden"; // the number leaves; its source glyph stays until it lands
-          const dock = () => {
-            const g = glyphBox(purseN, layer);
-            return { x: g.x + g.w, y: g.y + g.h / 2 };
-          };
-          await fly(layer, "purse", { x: sb.left - o.left + sb.width / 2, y: sb.top - o.top + sb.height / 2 }, dock, glyphBox(purseN, layer).y, "+" + n, false, 1, DUR.scoreStep);
+          const dock = dockEdge(purseN, layer, 1, String(shown + n));
+          await fly(layer, "purse", { x: sb.left - o.left + sb.width / 2, y: sb.top - o.top + sb.height / 2 }, dock, glyphBox(purseN, layer).y, "+" + n, false, 1, DUR.scoreStep, true);
         }
         src.style.visibility = "hidden";
         shown += n;

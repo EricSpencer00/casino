@@ -28,7 +28,7 @@ export function home(host: HTMLElement, go: (to: string, opts?: { hard: boolean 
        <button class="btn ghost free">Free play</button>
        <button class="toggle ${hard ? "on" : ""}" aria-pressed="${hard}"><i></i>Hard</button>
      </div>
-     <nav class="links"><button class="locker">Locker</button><button class="board">Board</button></nav>`,
+     <nav class="links"><button class="to-locker">Locker</button><button class="to-board">Board</button></nav>`,
   );
   const t = p.querySelector<HTMLElement>(".toggle")!;
   t.onclick = () => {
@@ -41,15 +41,15 @@ export function home(host: HTMLElement, go: (to: string, opts?: { hard: boolean 
   const isHard = () => t.classList.contains("on");
   p.querySelector<HTMLElement>(".daily")!.onclick = () => go("daily", { hard: isHard() });
   p.querySelector<HTMLElement>(".free")!.onclick = () => go("free", { hard: isHard() });
-  p.querySelector<HTMLElement>(".locker")!.onclick = () => go("locker");
-  p.querySelector<HTMLElement>(".board")!.onclick = () => go("board");
+  p.querySelector<HTMLElement>(".to-locker")!.onclick = () => go("locker");
+  p.querySelector<HTMLElement>(".to-board")!.onclick = () => go("board");
 }
 
 // ---------------------------------------------------------------- locker
 
 export const equipped = (kind: "back" | "felt" | "anim") => prefs.get("equip." + kind, kind === "back" ? "back.house" : kind === "felt" ? "felt.white" : "anim.heat");
 
-const MILESTONE_TEXT: Record<string, string> = { "hard-win": "Win on hard", "hand-10k": "10,000 in one hand" };
+const MILESTONE_TEXT: Record<string, string> = { "hard-win": "Win on hard", "hand-10k": "10,000 hand" };
 
 function swatch(d: Design) {
   if (d.kind === "back") return `<img src="${base}${d.asset}" alt="">`;
@@ -58,7 +58,7 @@ function swatch(d: Design) {
 }
 
 export async function locker(host: HTMLElement, back: () => void) {
-  const p = panel(host, "locker", `<button class="x" aria-label="Close">←</button><div class="who"></div><div class="grid"></div><p class="note">Cosmetic only. No cash value from us. Never changes play. Purchases transfer after ${TRANSFER_LOCK_DAYS} days.</p>`);
+  const p = panel(host, "locker", `<button class="x" aria-label="Close">←</button><div class="who"></div><p class="note">Cosmetic only. No cash value from us. Never changes play. Purchases transfer after ${TRANSFER_LOCK_DAYS} days.</p><div class="grid"></div>`);
   p.querySelector<HTMLElement>(".x")!.onclick = () => {
     p.remove();
     back();
@@ -117,11 +117,12 @@ export async function locker(host: HTMLElement, back: () => void) {
         const have = d.source.type === "default" || owned.has(d.id);
         const on = equipped(kind) === d.id;
         const t = document.createElement("div");
-        t.className = "item" + (on ? " on" : "") + (have ? "" : " locked");
+        // Unowned milestone designs show as an empty frame: their look (red, for Eighth) is earned.
+        t.className = "item" + (on ? " on" : "") + (!have && d.source.type === "milestone" ? " earn" : "");
         t.dataset.design = d.id;
         const item = owned.get(d.id);
         const lockLeft = item && item.lock_until > Date.now();
-        t.innerHTML = `<button class="pick">${swatch(d)}</button><b>${d.name}</b>${
+        t.innerHTML = `<button class="pick">${!have && d.source.type === "milestone" ? "" : swatch(d)}</button><b>${d.name}</b>${
           have
             ? item
               ? `<button class="give" ${lockLeft ? "disabled" : ""}>${lockLeft ? new Date(item.lock_until).toISOString().slice(5, 10) : "Give"}</button>`
@@ -191,7 +192,7 @@ export const backUrl = () => base + (DESIGN.get(equipped("back"))?.asset ?? "bac
 export async function board(host: HTMLElement, back: () => void) {
   const day = new Date().toISOString().slice(0, 10);
   let hard = prefs.get("hard", "0") === "1";
-  const p = panel(host, "board", `<button class="x" aria-label="Close">←</button><div class="head"><b>${day}</b><button class="toggle ${hard ? "on" : ""}"><i></i>Hard</button></div><ol class="rows"></ol>`);
+  const p = panel(host, "leaders", `<button class="x" aria-label="Close">←</button><div class="head"><b>${day}</b><button class="toggle ${hard ? "on" : ""}"><i></i>Hard</button></div><ol class="rows"></ol>`);
   p.querySelector<HTMLElement>(".x")!.onclick = () => {
     p.remove();
     back();
