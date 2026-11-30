@@ -39,34 +39,67 @@ function live(el: HTMLElement): string | null {
   return css({ x: e, y: f, rotate: (Math.atan2(b, a) * 180) / Math.PI, scale: Math.hypot(a, b) });
 }
 
-/** Motion's handle for the element's current transform animation (it may run off WAAPI). */
+/** The element's current transform animation: Motion's controls plus a settle that always fires. */
 const running = new WeakMap<HTMLElement, { cancel: () => void }>();
 
-/** Set transform immediately, cancelling anything in flight, WAAPI or not. */
-export function set(el: HTMLElement, p: Props) {
-  bump(el);
+/**
+ * Run one transform animation on an element. Every promise this returns SETTLES: on finish, or
+ * when a newer set/move/fall/kick supersedes it (Motion's own cancel() never settles its promise,
+ * and a sequence awaiting it would hang). Only the newest animation writes its end pose back.
+ */
+function drive(el: HTMLElement, frames: [string, string], opts: object, writeBack: string | null): Promise<void> {
   running.get(el)?.cancel();
-  running.delete(el);
+  const g = bump(el);
+  return new Promise<void>((resolve) => {
+    const ctl = animate(el, { transform: frames }, opts as any);
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      if (running.get(el) === handle) running.delete(el);
+      resolve();
+    };
+    const handle = {
+      cancel: () => {
+        ctl.cancel();
+        settle();
+      },
+    };
+    running.set(el, handle);
+    ctl.then(() => {
+      if (writeBack !== null && gen.get(el) === g) el.style.transform = writeBack;
+      settle();
+    });
+  });
+}
+
+/** Set transform immediately, cancelling anything in flight (its awaiters resume). */
+export function set(el: HTMLElement, p: Props) {
+  running.get(el)?.cancel();
+  bump(el);
   for (const a of el.getAnimations()) a.cancel();
   el.style.transform = css(target(el, p));
 }
 
-/** Move on a named spring. Resolves at rest; sequences pace themselves with wait(), not this. */
-export function move(el: HTMLElement, p: Props, spring: SpringSpec, delay = 0): Promise<void> {
+/** Move on a named spring. Resolves at rest, or when superseded. */
+export function move(el: HTMLElement, p: Props, spring: SpringSpec, delay = 0, from?: string | null): Promise<void> {
   if (reduced()) {
     set(el, p);
     return Promise.resolve();
   }
   // Explicit from-keyframe in the same function list: Motion never has to blend a matrix.
-  const from = live(el) ?? css(pose.get(el) ?? ID);
+  const f = from ?? live(el) ?? css(pose.get(el) ?? ID);
   const to = css(target(el, p));
-  const g = bump(el);
-  running.get(el)?.cancel();
-  const ctl = animate(el, { transform: [from, to] }, { ...spring, delay });
-  running.set(el, ctl);
-  return ctl.then(() => {
-    if (gen.get(el) === g) el.style.transform = to;
-  });
+  return drive(el, [f, to], { ...spring, delay }, to);
+}
+
+/**
+ * Move many elements at once: every live pose is read first, then every animation starts, so a
+ * hand re-layout costs one style pass, not one per card.
+ */
+export function moveAll(list: [HTMLElement, Props, SpringSpec, number?][]): Promise<void>[] {
+  const froms = list.map(([el]) => (reduced() ? null : live(el)));
+  return list.map(([el, p, spring, delay], i) => move(el, p, spring, delay ?? 0, froms[i]));
 }
 
 /** Tween under gravity: discarded and swept cards. */
@@ -77,13 +110,7 @@ export function fall(el: HTMLElement, p: Props, delay = 0): Promise<void> {
   }
   const from = live(el) ?? css(pose.get(el) ?? ID);
   const to = css(target(el, p));
-  const g = bump(el);
-  running.get(el)?.cancel();
-  const ctl = animate(el, { transform: [from, to] }, { duration: DUR.fall, ease: [...EASE.fall], delay } as any);
-  running.set(el, ctl);
-  return ctl.then(() => {
-    if (gen.get(el) === g) el.style.transform = to;
-  });
+  return drive(el, [from, to], { duration: DUR.fall, ease: [...EASE.fall], delay }, to);
 }
 
 /** Opacity pulse: the reduced-motion cue that a number changed. */
@@ -95,12 +122,14 @@ export function pulse(el: HTMLElement) {
 /** A kick: the element jumps and settles back. Numbers landing, tiles firing. */
 export async function kick(el: HTMLElement, amount: number = KICK.number): Promise<void> {
   if (reduced()) return pulse(el);
-  const base = pose.get(el); // posed elements (cards, tiles) kick around their pose
+  // Posed elements (cards, tiles) kick around their pose, starting from where they are right now.
+  const base = pose.get(el);
   const at = (k: number) => (base ? css({ ...base, scale: base.scale * k }) : `scale(${k})`);
-  // Explicit keyframe pairs with identical function lists: Motion never has to blend a matrix.
-  await animate(el, { transform: [at(1), at(amount)] }, { duration: DUR.windup, ease: [...EASE.snap] } as any);
-  await animate(el, { transform: [at(amount), at(1)] }, SPRING.kick);
-  el.style.transform = at(1);
+  const now = live(el) ?? at(1);
+  const g0 = (gen.get(el) ?? 0) + 1;
+  await drive(el, [now, at(amount)], { duration: DUR.windup, ease: [...EASE.snap] }, null);
+  if (gen.get(el) !== g0) return; // superseded mid-wind-up
+  await drive(el, [at(amount), at(1)], SPRING.kick, at(1));
 }
 
 /**
@@ -261,10 +290,9 @@ export function tween(el: HTMLElement, p: Props, duration: number): Promise<void
     set(el, p);
     return Promise.resolve();
   }
+  const from = live(el) ?? css(pose.get(el) ?? ID);
   const to = css(target(el, p));
-  return animate(el, { transform: to }, { duration, ease: [...EASE.snap] } as any).then(() => {
-    el.style.transform = to;
-  });
+  return drive(el, [from, to], { duration, ease: [...EASE.snap] }, to);
 }
 
 /**

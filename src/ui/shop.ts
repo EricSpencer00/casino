@@ -29,6 +29,15 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       owned.style.position = "absolute";
       owned.style.top = top + "px";
       p.style.paddingBottom = hr0.height - top + "px";
+      // Next and reroll take the run controls' exact geometry, at every viewport.
+      const cr = v.root.querySelector(".controls")!.getBoundingClientRect();
+      const pr0 = v.root.querySelector(".act.play")!.getBoundingClientRect();
+      const act = q(".actions");
+      act.style.top = pr0.top - hr0.top + "px";
+      act.style.bottom = "auto";
+      act.style.height = pr0.height + "px";
+      act.style.left = cr.left - hr0.left + "px";
+      act.style.right = hr0.right - cr.right + "px";
     };
     place();
     window.addEventListener("resize", place);
@@ -175,7 +184,12 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
     (async () => {
       const owned = q(".owned");
       const payout = q(".payout");
-      owned.style.visibility = "hidden"; // one rack: the run's rack is covered by the rising panel, this one arrives after
+      // One rack: the run's rack stays painted above the rising panel; on arrival the shop's rack,
+      // at the same y, takes over in the same frame. Nothing blinks.
+      const runRack = v.root.querySelector<HTMLElement>(".rack")!;
+      runRack.style.position = "relative";
+      runRack.style.zIndex = "201";
+      owned.style.visibility = "hidden";
       payout.style.visibility = "hidden";
       p.classList.add("rising"); // the top edge carries an ink shadow only while it moves
       move(p, { y: 0 }, SPRING.panel).then(() => p.classList.remove("rising"));
@@ -186,9 +200,11 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
         hud.style.visibility = "";
         ghost.remove();
         owned.style.visibility = "";
+        runRack.style.zIndex = "";
+        runRack.style.position = "";
         payout.style.visibility = "";
         if (reduced()) pulse(purseN);
-        for (const [i, t] of [...payout.children, ...owned.children].entries()) {
+        for (const [i, t] of [...payout.children].entries()) {
           set(t as HTMLElement, { y: OFFSET.arrive });
           move(t as HTMLElement, { y: 0 }, SPRING.deal, i * DUR.stagger);
         }

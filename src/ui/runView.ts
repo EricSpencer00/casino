@@ -2,7 +2,7 @@
 import { Action, ANTES, BASE, CardId, evaluate, HAND_NAME, MAX_PLAY, modDef, rank, RunState, step, suit } from "../engine";
 import { DUR, KICK, OFFSET, reduced, SPRING, stepDuration } from "../design/motion";
 import { cardEl, suitSvg } from "./card";
-import { burst, cool, count, dockEdge, fall, fly, glyphBox, heat, kick, LANE, move, set, turn, tween, wait } from "./fx";
+import { burst, cool, count, dockEdge, fall, fly, glyphBox, heat, kick, LANE, move, moveAll, set, turn, tween, wait } from "./fx";
 import { fmt } from "./format";
 
 export interface RunHooks {
@@ -61,6 +61,7 @@ export class RunView {
     this.el.play.onclick = () => this.play();
     this.el.discard.onclick = () => this.discard();
     this.el.sort.onclick = () => {
+      if (this.busy) return; // never re-lay out cards that are still in the air
       this.sortBy = this.sortBy === "rank" ? "suit" : "rank";
       this.renderSort();
       this.layoutHand();
@@ -190,12 +191,9 @@ export class RunView {
   }
 
   layoutHand(instant = false) {
-    for (const [c, p] of this.handPositions()) {
-      const el = this.cards.get(c);
-      if (!el) continue;
-      if (instant) set(el, { ...p, scale: 1 });
-      else move(el, { ...p, scale: 1 }, this.selected.includes(c) ? SPRING.lift : SPRING.settle);
-    }
+    const pos = [...this.handPositions()].filter(([c]) => this.cards.has(c));
+    if (instant) for (const [c, p] of pos) set(this.cards.get(c)!, { ...p, scale: 1 });
+    else moveAll(pos.map(([c, p]) => [this.cards.get(c)!, { ...p, scale: 1 }, this.selected.includes(c) ? SPRING.lift : SPRING.settle]));
   }
 
   private tablePos = new Map<CardId, Pos>();
@@ -230,7 +228,7 @@ export class RunView {
     const fresh = this.state.hand.filter((c) => !this.cards.has(c));
     fresh.forEach((c) => this.makeCard(c));
     const pos = this.handPositions();
-    for (const c of this.state.hand) if (!fresh.includes(c)) move(this.cards.get(c)!, { ...pos.get(c)!, scale: 1 }, SPRING.settle);
+    moveAll(this.state.hand.filter((c) => !fresh.includes(c)).map((c) => [this.cards.get(c)!, { ...pos.get(c)!, scale: 1 }, SPRING.settle]));
     const order = this.sortedHand().filter((c) => fresh.includes(c));
     await Promise.all(
       order.map(async (c, i) => {

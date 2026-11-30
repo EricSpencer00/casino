@@ -23,7 +23,7 @@ await page.goto(base + "?seed=screens-1");
 await page.waitForTimeout(1200);
 for (let i = 0; i < 4; i++) {
   const c = await page.evaluate(() => { const s = (window as any).__eb.state(); return s.hand.slice().sort((a: number, b: number) => (a % 13) - (b % 13))[0]; });
-  await page.click(`.card[data-card="${c}"]`, { position: { x: 12, y: 16 } });
+  await page.click(`.card[data-card="${c}"] .rank`);
   await page.click(".play");
   await page.waitForFunction(() => (window as any).__eb.idle(), null, { timeout: 20000 });
   await page.waitForTimeout(400);

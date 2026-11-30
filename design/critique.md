@@ -241,3 +241,15 @@ Shop offers into the hand band; purse FLIP when it gains a digit; floats whose s
 | 9 | Offer rule text ran into the price at 360 px | Offer is a column; price sits at the bottom of the flow |
 | 10 | Raw "Failed to fetch" shown | Network failures read "offline" |
 | 11 | Board's Hard toggle lacked `aria-pressed` | Added |
+
+## Round 17 — 2 defects (both regressions from the QA changes, reproduced in Chrome, not visible in the capture), 1 composition, 2 polish
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | **Freeze**: Motion's `cancel()` never settles its promise, so a Sort tap or a resize mid-deal left `deal()` awaiting forever and the run stuck | Every transform animation goes through one `drive()` whose promise always settles, on finish or when superseded; Sort is gated while cards are in the air; e2e test "interrupting a deal (sort tap, resize) never freezes the run" |
+| 2 | Phone landscape shop: rack on the offers, Next off Play's geometry | The shop takes Play's exact rect for Next and the controls' for the row; short-viewport shop sizing; `align-content: safe center` |
+| 3 | Rack blinked out during the shop rise | The run's rack stays painted above the rising panel and hands over to the shop's rack, same y, same frame |
+| 4 | `kick()` outside the generation/handle system | Kicks start from the live pose, run through `drive()`, write back only if still current |
+| 5 | One forced style pass per card per re-layout | `moveAll()` reads every live pose first, then starts every animation |
+
+Test harness: taps now target a card's rank glyph (always visible) instead of a bounding-box offset, which on a rotated card can fall on its neighbour.

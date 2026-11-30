@@ -24,7 +24,7 @@ await cdp.send("Page.startScreencast", { format: "jpeg", quality: 70, maxWidth: 
 await page.waitForTimeout(1600);
 const cards: number[] = await page.evaluate(() => (window as any).__eb.best());
 for (const c of cards) {
-  await page.click(`.card[data-card="${c}"]`, { position: { x: 12, y: 16 } }); // the rank corner, always visible
+  await page.click(`.card[data-card="${c}"] .rank`); // the rank corner, always visible
   await page.waitForTimeout(180);
 }
 await page.waitForTimeout(300);

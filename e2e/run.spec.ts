@@ -32,7 +32,7 @@ test("full run: 8 antes to the win screen", async ({ page }) => {
       await page.waitForTimeout(200);
       continue;
     }
-    for (const c of now.act.cards) await page.locator(`.card[data-card="${c}"]`).click({ position: { x: 12, y: 16 } }); // rank corner
+    for (const c of now.act.cards) await page.locator(`.card[data-card="${c}"] .rank`).click(); // rank corner
     await page.locator(now.act.t === "play" ? ".act.play" : ".act.discard").click();
     await page.waitForTimeout(100);
   }
@@ -50,4 +50,19 @@ test("legal link is on every screen", async ({ page }) => {
   }
   await page.goto("/casino/legal.html");
   await expect(page.locator("body")).toContainText("no cash value");
+});
+
+test("interrupting a deal (sort tap, resize) never freezes the run", async ({ page }) => {
+  await page.goto("/casino/?seed=proto-1");
+  await page.waitForFunction(() => (window as any).__eb.idle());
+  const first = await page.locator(".card").first().getAttribute("data-card");
+  await page.locator(`.card[data-card="${first}"] .rank`).click();
+  await page.locator(".act.discard").click();
+  await page.waitForTimeout(450); // the refill deal is in the air
+  await page.locator(".sort").click({ force: true });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.waitForFunction(() => (window as any).__eb.idle(), null, { timeout: 5000 });
+  const c = await page.locator(".card").nth(2).getAttribute("data-card");
+  await page.locator(`.card[data-card="${c}"] .rank`).click();
+  await expect(page.locator(".act.play")).toBeEnabled();
 });
