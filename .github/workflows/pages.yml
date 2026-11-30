@@ -21,7 +21,9 @@ jobs:
         env: { VITE_API: "${{ vars.ERICBUCKS_API }}" }
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
+  # Deploys only when run by hand (Actions → test and deploy → Run workflow), once Pages is on.
   deploy:
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
