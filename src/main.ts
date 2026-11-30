@@ -31,9 +31,12 @@ function startRun(seed: string, hard: boolean, start?: RunState) {
   const v = new RunView(app, start ?? newRun(seed, hard), {
     back: backUrl(),
     onShop: async (v) => {
-      await openShop(v, app);
-      v.dispatch({ t: "next" });
-      v.enterBlind();
+      // The screen the leaving panel reveals is already the next blind at rest.
+      await openShop(v, app, () => {
+        v.dispatch({ t: "next" });
+        v.prepareBlind();
+      });
+      await v.enterBlind();
     },
     onEnd: (v) =>
       openEnd(v, app, (to) => {

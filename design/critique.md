@@ -253,3 +253,17 @@ Shop offers into the hand band; purse FLIP when it gains a digit; floats whose s
 | 5 | One forced style pass per card per re-layout | `moveAll()` reads every live pose first, then starts every animation |
 
 Test harness: taps now target a card's rank glyph (always visible) instead of a bounding-box offset, which on a rotated card can fall on its neighbour.
+
+## Round 18 — 4 defects (edges found by live probing: rotation mid-score, landscape, shop exit, buy), 5 polish; capture itself clean
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Rotating mid-scoring left played cards at portrait coordinates; preview calc kept its old offset | Resize re-lays out table cards and a resting preview; the float ceiling is measured per float |
+| 2 | Landscape: the scoring card's rise covered the chips × mult | Short viewports reserve the rise and glow under the calc |
+| 3 | Leaving the shop revealed a stale run screen (old purse, red score at rest) that then snapped | The next blind is dispatched and drawn at rest under the panel before it leaves |
+| 4 | A bought offer dropped onto the wrong tile, vanished, and a pill popped in elsewhere | The offer flies into its own measured slot, shrinking to its width; the rack's tiles FLIP to make room; the purse counts down. Selling shrinks the tile and FLIPs the rest; the purse counts up |
+| 5 | Rotation during shop arrival sent the wallet to a stale target | Target measured when the travel starts, corrected for the panel's offset |
+| 6 | Landscape floats parked on the goal row | Float ceiling clamped below the goal |
+| 7 | Tip Jar ericbucks teleported | They fly from the card into the purse like every other number |
+| 8 | A scoring card's chained settle could override newer moves now that superseded promises settle | `moveThen()`: the second leg runs only if the first is still current |
+| 9 | Throw crosses the rack for one frame | Accepted: the rack sits between hand and table by design; resolves within a frame |

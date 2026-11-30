@@ -226,6 +226,7 @@ input { height: 52px; border-radius: 10px; border: 1.5px solid var(--ink); paddi
 .offer .rule { line-height: 1.3; }
 .offer .cost { margin-top: auto; display: flex; gap: 4px; align-items: center; font-size: var(--t-hand); font-weight: var(--w-strong); }
 .offer.dim { opacity: .4; }
+.offer.flying { pointer-events: none; box-shadow: var(--e2); }
 .offer.empty { background: var(--wash); border-style: dashed; box-shadow: none; }
 .owned { display: flex; gap: var(--s2); flex-wrap: wrap; justify-content: center; min-height: 36px; }
 .owned .sell { display: flex; gap: 4px; align-items: center; margin-top: var(--s1); font-weight: var(--w-strong); }
@@ -300,7 +301,7 @@ html.reduced .act, html.reduced .btn, html.reduced .toggle i::after { transition
   .goal { margin-top: var(--s1); }
   .act { height: 40px; }
   .controls { padding-top: var(--s1); }
-  .calc { margin: 0; }
+  .calc { margin: 0 0 calc(var(--card-h) * 0.14 + 4px); } /* room for the scoring card's rise and glow */
   .table { height: calc(var(--card-h) + var(--s1)); }
   .rack { min-height: 28px; margin-bottom: calc(var(--card-h) * 0.3); }
   .mod { padding: 3px 8px; }

@@ -2,7 +2,7 @@
 import { Action, ANTES, BASE, CardId, evaluate, HAND_NAME, MAX_PLAY, modDef, rank, RunState, step, suit } from "../engine";
 import { DUR, KICK, OFFSET, reduced, SPRING, stepDuration } from "../design/motion";
 import { cardEl, suitSvg } from "./card";
-import { burst, cool, count, dockEdge, fall, fly, glyphBox, heat, kick, LANE, move, moveAll, set, turn, tween, wait } from "./fx";
+import { burst, cool, count, dockEdge, fall, fly, glyphBox, heat, kick, LANE, move, moveAll, moveThen, set, turn, tween, wait } from "./fx";
 import { fmt } from "./format";
 
 export interface RunHooks {
@@ -81,6 +81,13 @@ export class RunView {
   private onResize = () => {
     this.measure();
     this.layoutHand(true);
+    // Cards on the table and a resting preview follow the new geometry too.
+    const onTable = [...this.tablePos.keys()].filter((c) => this.cards.has(c) && !this.state.hand.includes(c));
+    if (onTable.length) {
+      this.tablePos = this.tablePositions(onTable);
+      for (const c of onTable) set(this.cards.get(c)!, { ...this.tablePos.get(c)!, scale: 1 });
+    }
+    if (this.el.calc.classList.contains("on") && !this.el.calc.classList.contains("live")) set(this.el.calc, { y: this.geo.table.h / 2 });
   };
 
   // ---------- geometry, measured once per layout change ----------
@@ -350,7 +357,8 @@ export class RunView {
     // lands, kick included: digits are tabular, so the growth is (new − old length) × 1ch.
     const edge = (el: HTMLElement, side: -1 | 1, next: string) => dockEdge(el, this.root, side, next);
     // Floats wait above the hand name, never on its line.
-    const ceiling = glyphBox(this.el.name, this.root).y - LANE.gap;
+    // Floats wait above the hand name (and below the goal), measured per float: a resize mid-hand moves it.
+    const ceilingNow = () => Math.max(glyphBox(this.el.name, this.root).y - LANE.gap, this.el.goal.getBoundingClientRect().bottom - this.root.getBoundingClientRect().top + LANE.gap * 3);
     for (const [i, st] of res.steps.entries()) {
       if (st.kind === "base") {
         this.el.chips.textContent = String(st.chips);
@@ -389,7 +397,7 @@ export class RunView {
           burst(this.layer, document.body.dataset.anim, { x: c.x + c.w / 2, y: c.y });
         }
         const p = this.tablePos.get(st.card)!;
-        move(el, { ...p, y: p.y - this.geo.ch * 0.1, scale: 1.06 }, SPRING.kick).then(() => move(el, { ...p, scale: 1 }, SPRING.settle));
+        moveThen(el, { ...p, y: p.y - this.geo.ch * 0.1, scale: 1.06 }, SPRING.kick, { ...p, scale: 1 }, SPRING.settle);
       }
       if (tile) {
         if (hotMod && hotMod !== tile) cool(hotMod);
@@ -403,7 +411,7 @@ export class RunView {
       const from = { ...from0, y: from0.y - LANE.clear }; // launch fully clear of the source
       if (st.dChips) {
         flights.push(
-          fly(this.layer, "chips", { x: from.x + from.w / 2, y: from.y }, edge(this.el.chips, -1, String(st.chips)), ceiling, "+" + st.dChips, false, -1, dur).then(() => {
+          fly(this.layer, "chips", { x: from.x + from.w / 2, y: from.y }, edge(this.el.chips, -1, String(st.chips)), ceilingNow(), "+" + st.dChips, false, -1, dur).then(() => {
             if (i < landed.chips) return;
             landed.chips = i;
             this.el.chips.textContent = String(st.chips);
@@ -414,7 +422,7 @@ export class RunView {
       if (multStep) {
         const label = st.xMult !== 1 ? "×" + st.xMult : "+" + st.dMult;
         flights.push(
-          fly(this.layer, "mult", { x: from.x + from.w / 2, y: from.y }, edge(this.el.mult, 1, fmtMult(st.mult)), ceiling, label, true, 1, dur).then(() => {
+          fly(this.layer, "mult", { x: from.x + from.w / 2, y: from.y }, edge(this.el.mult, 1, fmtMult(st.mult)), ceilingNow(), label, true, 1, dur).then(() => {
             if (i < landed.mult) return;
             landed.mult = i;
             this.el.mult.textContent = fmtMult(st.mult);
@@ -424,8 +432,15 @@ export class RunView {
         );
       }
       if (st.bucks) {
-        this.el.bucks.textContent = String(Number(this.el.bucks.textContent) + st.bucks);
-        kick(this.el.bucks);
+        // Ericbucks earned mid-hand travel from their source into the purse, like every other number.
+        const bucksEl = this.el.bucks;
+        const next = String(Number(bucksEl.textContent) + st.bucks);
+        flights.push(
+          fly(this.layer, "bucks", { x: from.x + from.w / 2, y: from.y }, dockEdge(bucksEl, this.root, -1, next), glyphBox(bucksEl, this.root).y + glyphBox(bucksEl, this.root).h + LANE.gap * 4, "+" + st.bucks, false, -1, dur).then(() => {
+            bucksEl.textContent = next;
+            kick(bucksEl);
+          }),
+        );
       }
       await wait(dur);
     }
@@ -595,14 +610,19 @@ export class RunView {
     this.selected = [];
   }
 
-  /** Enter a fresh blind from state. */
-  async enterBlind() {
+  /** The next blind at rest, drawn under whatever covers the screen (the shop panel). */
+  prepareBlind() {
     this.busy = true; // no selection while cards are still in the air
     this.root.querySelector(".score")!.classList.remove("won");
     this.el.calc.classList.remove("on", "live", "total");
     this.clearCards();
     this.renderHud();
     this.measure();
+  }
+
+  /** Enter a fresh blind from state. */
+  async enterBlind() {
+    this.prepareBlind();
     await this.deal();
     this.busy = false;
     this.updateButtons();

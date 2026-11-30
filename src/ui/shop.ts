@@ -1,10 +1,10 @@
 // The shop between blinds. Renders engine state; every change is an engine action.
 import { MAX_MODS, modDef, modPrice, rerollCost, sellPrice } from "../engine";
 import { DUR, KICK, OFFSET, reduced, SPRING } from "../design/motion";
-import { dockEdge, fly, glyphBox, kick, move, pulse, set, wait } from "./fx";
+import { count, dockEdge, fly, glyphBox, kick, move, pulse, set, tween, wait } from "./fx";
 import type { RunView } from "./runView";
 
-export function openShop(v: RunView, host: HTMLElement): Promise<void> {
+export function openShop(v: RunView, host: HTMLElement, beforeLeave: () => void): Promise<void> {
   return new Promise((done) => {
     const p = document.createElement("section");
     p.className = "panel shop";
@@ -73,10 +73,12 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
         t.onclick = () => {
           if (busyPaying()) return;
           if (selling === i) {
+            const from = v.state.bucks;
             v.dispatch({ t: "sell", index: i });
             selling = null;
-            render();
-            bump();
+            // The sold tile shrinks away, the rack closes the gap, the purse counts up.
+            tween(t, { scale: 0 }, DUR.collapse).then(() => rerack(() => render()));
+            countPurse(from, v.state.bucks);
           } else {
             selling = i;
             render();
@@ -101,6 +103,7 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
     const bump = () => kick(q(".purse .n"));
 
     // While payouts are landing, a tap lands the rest at once; the next tap acts.
+    let leaving = false;
     let paying = true; // from the moment the panel opens until the last payout lands
     let skip = false;
     const busyPaying = () => {
@@ -108,6 +111,27 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       skip = true;
       return true;
     };
+    /** Re-render with the rack's tiles FLIPped from where they were to where they now are. */
+    const rerack = (doRender: () => void, hideLast = false) => {
+      const before = new Map([...q(".owned").children].map((t) => [t.textContent?.slice(0, 24), (t as HTMLElement).getBoundingClientRect()]));
+      doRender();
+      const tiles = [...q(".owned").children] as HTMLElement[];
+      for (const t of tiles) {
+        const b = before.get(t.textContent?.slice(0, 24));
+        if (!b) continue;
+        const a = t.getBoundingClientRect();
+        set(t, { x: b.left - a.left, y: b.top - a.top });
+        move(t, { x: 0, y: 0 }, SPRING.settle);
+      }
+      const last = tiles[tiles.length - 1];
+      if (hideLast && last) last.style.visibility = "hidden";
+      return last;
+    };
+    const countPurse = (from: number, to: number) => {
+      const n = q(".purse .n");
+      count(from, to, (x) => (n.textContent = String(Math.round(x))), DUR.collapse).then(() => kick(n));
+    };
+
     const buy = async (slot: number, tile: HTMLElement) => {
       if (busyPaying()) return;
       const id = v.state.shop.offers[slot];
@@ -116,14 +140,25 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
         kick(tile, KICK.refuse);
         return;
       }
+      const from = v.state.bucks;
       v.dispatch({ t: "buy", slot });
-      // The tile drops into the rack.
+      // The offer flies into its own slot in the rack (measured after re-render), shrinking to the
+      // tile's width; the rack's other tiles slide to make room; the purse counts down.
       const r = tile.getBoundingClientRect();
-      const target = q(".owned").getBoundingClientRect();
-      tile.style.zIndex = "5";
-      await move(tile, { y: target.top - r.top, scale: 0.6 }, SPRING.throw);
-      render();
-      bump();
+      const pr0 = p.getBoundingClientRect();
+      const ghost = tile.cloneNode(true) as HTMLElement;
+      ghost.classList.add("flying");
+      ghost.style.cssText += `position:absolute;left:${r.left - pr0.left}px;top:${r.top - pr0.top}px;width:${r.width}px;margin:0;z-index:20;transform-origin:0 0`;
+      p.appendChild(ghost);
+      const slotEl = rerack(() => render(), true);
+      countPurse(from, v.state.bucks);
+      if (slotEl) {
+        const a = slotEl.getBoundingClientRect();
+        await move(ghost, { x: a.left - r.left, y: a.top - r.top, scale: a.width / r.width }, SPRING.throw);
+        slotEl.style.visibility = "";
+        kick(slotEl, KICK.name);
+      }
+      ghost.remove();
     };
 
     q(".reroll").onclick = async () => {
@@ -137,7 +172,9 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       await Promise.all(tiles.map((t, i) => move(t, { y: 0, scale: 1 }, SPRING.deal, i * DUR.stagger)));
     };
     q(".next").onclick = async () => {
-      if (busyPaying()) return;
+      if (busyPaying() || leaving) return;
+      leaving = true;
+      beforeLeave();
       await move(p, { y: p.clientHeight }, SPRING.panel);
       window.removeEventListener("resize", place);
       p.remove();
@@ -194,7 +231,8 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       p.classList.add("rising"); // the top edge carries an ink shadow only while it moves
       move(p, { y: 0 }, SPRING.panel).then(() => p.classList.remove("rising"));
       if (!reduced()) await wait(DUR.land); // the panel's top edge clears the score before the wallet travels
-      const travel = move(ghost, { x: pr.left - hostR.left, y: pr.top - hostR.top, scale }, SPRING.panel); // pr: the purse's resting place
+      const prNow = purse.getBoundingClientRect(); // measured when the travel starts: a rotation since opening is honoured
+      const travel = move(ghost, { x: prNow.left - hostR.left, y: prNow.top - p.getBoundingClientRect().top, scale } /* the purse in the panel at rest */, SPRING.panel);
       const arrived = travel.then(() => {
         purse.style.visibility = "";
         hud.style.visibility = "";

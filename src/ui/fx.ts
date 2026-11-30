@@ -102,6 +102,18 @@ export function moveAll(list: [HTMLElement, Props, SpringSpec, number?][]): Prom
   return list.map(([el, p, spring, delay], i) => move(el, p, spring, delay ?? 0, froms[i]));
 }
 
+/**
+ * Move, then move again: the second leg runs only if nothing newer has taken the element over
+ * (a resize, a retrigger). Used for the scoring card's rise-and-settle.
+ */
+export async function moveThen(el: HTMLElement, a: Props, sa: SpringSpec, b: Props, sb: SpringSpec): Promise<void> {
+  const p = move(el, a, sa);
+  const g = gen.get(el); // generation of this first leg
+  await p;
+  if (gen.get(el) !== g) return; // superseded: a newer move or set owns the element now
+  await move(el, b, sb);
+}
+
 /** Tween under gravity: discarded and swept cards. */
 export function fall(el: HTMLElement, p: Props, delay = 0): Promise<void> {
   if (reduced()) {
