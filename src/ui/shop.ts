@@ -1,7 +1,10 @@
 // The shop between blinds. Renders engine state; every change is an engine action.
 import { MAX_MODS, modDef, modPrice, rerollCost, sellPrice } from "../engine";
 import { DUR, reduced, SPRING } from "../design/motion";
-import { dockEdge, fly, glyphBox, kick, move, pulse, set, wait } from "./fx";
+import { dockEdge, fly, kick, move, pulse, set, wait } from "./fx";
+
+/** The purse's line height in px is its font size (line-height: 1). */
+const LINE = 112;
 import type { RunView } from "./runView";
 
 export function openShop(v: RunView, host: HTMLElement): Promise<void> {
@@ -173,7 +176,8 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
       let shown = before;
       const layer = p;
       const pb = () => p.getBoundingClientRect();
-      for (const src of [...q(".payout").querySelectorAll<HTMLElement>(".src")]) {
+      // Nearest the purse pays first: a level run never crosses a source still waiting.
+      for (const src of [...q(".payout").querySelectorAll<HTMLElement>(".src")].reverse()) {
         const n = Number(src.querySelector("b")!.textContent);
         const sb = src.getBoundingClientRect();
         const o = pb();
@@ -184,7 +188,7 @@ export function openShop(v: RunView, host: HTMLElement): Promise<void> {
         } else {
           (src.querySelector("b") as HTMLElement).style.visibility = "hidden"; // the number leaves; its source glyph stays until it lands
           const dock = dockEdge(purseN, layer, 1, String(shown + n));
-          await fly(layer, "purse", { x: sb.left - o.left + sb.width / 2, y: sb.top - o.top + sb.height / 2 }, dock, glyphBox(purseN, layer).y, "+" + n, false, 1, DUR.scoreStep, true);
+          await fly(layer, "purse", { x: sb.left - o.left + sb.width / 2, y: sb.top - o.top + sb.height / 2 }, dock, dock().y - LINE / 2, "+" + n, false, 1, DUR.scoreStep, true);
         }
         src.style.visibility = "hidden";
         shown += n;

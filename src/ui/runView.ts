@@ -267,6 +267,7 @@ export class RunView {
     const ev = evaluate(this.selected);
     const b = BASE[ev.type];
     this.el.name.textContent = HAND_NAME[ev.type];
+    const changed = this.el.chips.textContent !== String(b.chips);
     this.el.chips.textContent = String(b.chips);
     this.el.mult.textContent = String(b.mult);
     const arriving = !calc.classList.contains("on");
@@ -277,7 +278,13 @@ export class RunView {
       const rest = this.geo.table.h / 2;
       set(calc, { y: rest + 10 });
       move(calc, { y: rest }, SPRING.kick);
-    } else if (this.previewType !== ev.type) kick(this.el.name, 1.08);
+    } else if (this.previewType !== ev.type) {
+      kick(this.el.name, 1.08);
+      if (changed) {
+        kick(this.el.chips); // numbers land with a kick (a pulse under reduced motion)
+        kick(this.el.mult);
+      }
+    }
     this.previewType = ev.type;
   }
 
@@ -364,14 +371,20 @@ export class RunView {
       // landing and kick, until the next step that applies no mult.
       // Mult is red while a mult is being applied: this step launches one, or the previous step's
       // is landing and kicking. Decided per step, no timers.
-      const prevMult = i > 0 && (!!res.steps[i - 1].dMult || res.steps[i - 1].xMult !== 1);
+      const prevMult = i > 0 && res.steps[i - 1].kind !== "base" && (!!res.steps[i - 1].dMult || res.steps[i - 1].xMult !== 1);
       if (multStep || prevMult) heat(this.el.mult);
       else cool(this.el.mult);
       const tile = st.kind === "mod" ? (this.el.rack.querySelector(`.mod[data-i="${st.mod}"]`) as HTMLElement | null) : null;
       if (st.kind === "card" && st.card !== undefined) {
         const el = this.cards.get(st.card)!;
-        if (hot && hot !== el) cool(hot);
+        if (hot && hot !== el) {
+          cool(hot);
+          (hot as HTMLElement).style.zIndex = (hot as HTMLElement).dataset.z ?? "";
+        }
         heat(el);
+        // The scoring card rises above the other table cards (still under floats) so its whole frame shows.
+        el.dataset.z = el.style.zIndex;
+        el.style.zIndex = "60";
         hot = el;
         if (document.body.dataset.anim) {
           const c = this.cardBox(st.card);
@@ -423,7 +436,10 @@ export class RunView {
       this.el.chips.textContent = String(res.chips);
       this.el.mult.textContent = fmtMult(res.mult);
     }
-    if (hot) cool(hot);
+    if (hot) {
+      cool(hot);
+      (hot as HTMLElement).style.zIndex = (hot as HTMLElement).dataset.z ?? "";
+    }
     if (hotMod) cool(hotMod);
     await wait(DUR.scoreStepMin);
 
@@ -456,11 +472,12 @@ export class RunView {
       res.total,
       (v) => {
         const s = fmt(prev.score + v);
-        if (s === shown) return;
+        const rest = fmt(res.total - v);
+        if (s === shown && rest === this.el.chips.textContent) return;
         shown = s;
         scoreEl.textContent = s;
-        this.el.chips.textContent = fmt(res.total - v);
-        if (res.total - v <= 0) calc.classList.remove("on"); // never hold a "0"
+        this.el.chips.textContent = rest;
+        if (rest === "0") calc.classList.remove("on"); // never hold a "0"
         this.setBar((prev.score + v) / target);
         if (won && !crossed && prev.score + v >= target) {
           // The blind is won on the frame the score crosses the target: heat now, keep counting in red.

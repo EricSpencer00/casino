@@ -148,9 +148,12 @@ input { font: inherit; }
 .float { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; } /* under table cards; card floats launch clear above their card */
 .float span {
   display: block; transform: translate(-50%, -50%);
+  /* absorbs into the number's side: set per side by .l / .r */
   font-size: var(--t-hand); font-weight: var(--w-black); font-stretch: var(--wd-tight); color: var(--ink); white-space: nowrap;
 }
 .float.heat span { color: var(--heat); }
+.float.l span { transform-origin: 100% 50%; }
+.float.r span { transform-origin: 0% 50%; }
 
 /* ---------- panels ---------- */
 .panel {

@@ -172,3 +172,15 @@ The regressions all came from timers and duplicated logic, so the fixes remove b
 | 4 | Blind payout source read as "one pip" | It is the HUD's blind track, this blind filled |
 | 5 | First shop payout cut across the purse coin | Shop payouts run level until clear of the purse, then rise |
 | 6 | Reduced motion: purse/rack reveal slipped past the panel's arrival | Reveal attached before the wait: it lands on the arrival tick |
+
+## Round 12 — 7 findings (1 defect, 1 composition, 5 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Mult went red on the first card's chip-only step (base step counted as a mult step) | The base step never counts as "previous mult" |
+| 2 | Scoring card's red frame hidden under its right neighbour on the table | The hot table card rises above the other table cards (still under floats) |
+| 3 | Regression: "Flush 0" held after the count | Hide decided on the rounded string, in the same callback that writes it |
+| 4 | Blind payout's level run crossed the waiting hands payout | Nearest source pays first |
+| 5 | Absorbing float and next arrival overlapped at the mult dock | Floats shrink toward the number's side (per-side transform-origin) |
+| 6 | Preview numbers changed with no kick (no cue under reduced motion) | Preview chips and mult kick when they change |
+| 7 | Extra forced layout per float launch | Float size from label length × font size (style read, no layout); shop ceiling from the dock already measured |

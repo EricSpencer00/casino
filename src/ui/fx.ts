@@ -148,7 +148,7 @@ export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () =>
   const prev = inFlight.get(key);
   if (prev) absorb(prev, 0);
   const f = document.createElement("div");
-  f.className = "float" + (hot ? " heat" : "");
+  f.className = "float" + (hot ? " heat" : "") + (side < 0 ? " l" : " r"); // shrinks toward the number's side
   f.innerHTML = `<span>${text}</span>`;
   layer.appendChild(f);
   inFlight.set(key, f);
@@ -169,8 +169,10 @@ export async function fly(layer: HTMLElement, key: string, from: Pt, dock: () =>
   // until the float is clear of the destination's side, then it rises.
   const legs = under ? 3 : 2;
   const leg = (budget * FLIGHT) / legs;
-  const w = f.offsetWidth;
-  const h = f.offsetHeight;
+  // Size without layout: floats are one tabular line at --t-hand.
+  const em = parseFloat(getComputedStyle(f.firstElementChild as Element).fontSize) || 20; // style, not layout
+  const w = text.length * em * 0.6;
+  const h = em;
   set(f, { ...from, scale: 0.7 });
   const d0 = dock();
   if (under) {
@@ -201,9 +203,12 @@ function absorb(f: HTMLElement, dx: number) {
   if (!f.isConnected || f.dataset.absorbing) return;
   f.dataset.absorbing = "1";
   const t = pose.get(f) ?? ID;
-  const end = target(f, { x: t.x + dx, scale: 0.4 });
   for (const a of f.getAnimations()) a.cancel();
-  animate(f, { opacity: [1, 0], transform: [css(t), css(end)] }, { duration: DUR.absorb, ease: [...EASE.snap] } as any).then(() => f.remove());
+  if (dx) f.style.transform = css(target(f, { x: t.x + dx }));
+  // The label shrinks toward the number's side (transform-origin per side in CSS) and fades.
+  const span = f.firstElementChild as HTMLElement;
+  animate(f, { opacity: [1, 0] }, { duration: DUR.absorb, ease: [...EASE.snap] } as any);
+  animate(span, { transform: ["translate(-50%, -50%) scale(1)", "translate(-50%, -50%) scale(0.4)"] }, { duration: DUR.absorb, ease: [...EASE.snap] } as any).then(() => f.remove());
 }
 
 /** Tween to a pose without overshoot: for collapses that must stop exactly at zero. */
