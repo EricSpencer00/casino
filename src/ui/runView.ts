@@ -68,6 +68,10 @@ export class RunView {
     };
     this.renderSort();
     window.addEventListener("resize", this.onResize);
+    // A tap anywhere but a tile closes an open tile.
+    this.root.addEventListener("pointerdown", (e) => {
+      if (!(e.target as HTMLElement).closest(".rack .mod")) this.closeTiles();
+    });
   }
 
   get idle() {
@@ -154,9 +158,18 @@ export class RunView {
       t.className = "mod";
       t.dataset.i = String(i);
       t.innerHTML = `<b>${d.name}</b><span class="rule">${d.rule}${d.onDiscard || d.onBlindCleared ? ` <em>${m.n}</em>` : ""}</span>`;
-      t.onclick = () => t.classList.toggle("open");
+      t.onclick = () => {
+        // One open tile at a time.
+        const open = !t.classList.contains("open");
+        this.closeTiles();
+        t.classList.toggle("open", open);
+      };
       rack.appendChild(t);
     });
+  }
+
+  closeTiles() {
+    this.el.rack.querySelectorAll(".mod.open").forEach((m) => m.classList.remove("open"));
   }
 
   private setBar(f: number) {
@@ -317,6 +330,7 @@ export class RunView {
     this.busy = true;
     this.selected = [];
     this.updateButtons();
+    this.closeTiles();
     const next = this.dispatch({ t: "play", cards });
     const res = next.last!;
     this.renderPips();

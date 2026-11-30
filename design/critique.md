@@ -267,3 +267,11 @@ Test harness: taps now target a card's rank glyph (always visible) instead of a 
 | 7 | Tip Jar ericbucks teleported | They fly from the card into the purse like every other number |
 | 8 | A scoring card's chained settle could override newer moves now that superseded promises settle | `moveThen()`: the second leg runs only if the first is still current |
 | 9 | Throw crosses the rack for one frame | Accepted: the rack sits between hand and table by design; resolves within a frame |
+
+## Round 19 — capture clean (third round running); 5 defects on new shop paths, 2 composition, 2 polish
+
+Sell tile reflowed the rack; two wallets on exit; dead air before the deal; a double buy showed a tile twice; the purse counted backwards on sell. Fixed: overlay sell box, purse travels back to the HUD and the run rack takes over on exit, deal when the panel clears the hand, purse owned by its count, only the name flies. Five tiles wrapping 4+1 and the landscape float lane: accepted as polish.
+
+## Round 20 — calm paths hold, 60 fps under 4× CPU throttle; 5 defects, all from a second tap mid-animation
+
+Patching each race could not converge, so the shop was restructured: **every shop action (buy, sell, reroll, leave) runs through one serial queue**, each finishing its landing before the next; a tap mid-animation is acknowledged at once and queued, never dropped or interleaved. **One function owns the purse**: it retargets a running count and writes the engine value when the last count lands. Sold tiles take no further taps; selling is tracked by modifier id. Run-screen tiles open one at a time and close on any other tap or on play. Overlays stay inside the gutter. The panel's moving edge carries its shadow on exit. Reduced motion leaves with one cut. All of round 20's probe scripts re-run clean: purse and HUD equal the engine after every race.

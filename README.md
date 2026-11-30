@@ -43,4 +43,8 @@ npx wrangler deploy
 
 Stripe webhook endpoint: `https://<worker>/api/stripe/webhook`, events `checkout.session.completed`, `charge.refunded`, `charge.dispute.created`. The Worker refuses live keys until `STRIPE_LIVE=approved`.
 
-The site reads the Worker URL from the `ERICBUCKS_API` repository variable at build time.
+The site reads the Worker URL from the `ERICBUCKS_API` repository variable at build time. Production: `https://ericbucks-api.stockgenie.workers.dev/api`.
+
+## Promo codes
+
+`scripts/promo.sh CODE DOLLARS MAX_USES ["note"]` adds a code to production D1 (`--local` for dev). Each account redeems a code once in the Locker; credit buys cosmetics only.

@@ -93,14 +93,18 @@ input { font: inherit; }
   border: 1px solid var(--rule); text-align: left; max-width: 150px;
 }
 .mod b { font-weight: var(--w-strong); font-stretch: var(--wd-tight); white-space: nowrap; }
-/* An opened tile never changes the rack's flow: its rule (and sell price) rise as an overlay. */
-.mod .rule, .mod .sell { display: none; }
-.mod.open .rule, .mod.open .sell {
+/* An opened tile never changes the rack's flow: its rule (and, in the shop, its sell price) rise
+   as one overlay box above it, kept inside the gutter at the rack's ends. */
+.mod .rule { display: none; }
+.mod.open .rule {
   display: block; position: absolute; left: 50%; bottom: calc(100% + var(--s1)); transform: translateX(-50%);
   width: max-content; max-width: 180px; padding: 6px 10px; border-radius: 6px; background: var(--card);
   box-shadow: var(--e2); border: 1px solid var(--ink); line-height: 1.25; z-index: 30; text-align: center;
 }
-.mod.open .sell { bottom: auto; top: calc(100% + var(--s1)); display: flex; justify-content: center; }
+.mod:first-child.open .rule { left: 0; transform: none; }
+.mod:last-child.open .rule { left: auto; right: 0; transform: none; }
+.mod .sell { display: none; }
+.owned .mod.open .sell { display: flex; justify-content: center; gap: 4px; align-items: center; margin-top: var(--s1); font-weight: var(--w-strong); }
 .mod em { font-style: normal; font-weight: var(--w-strong); color: var(--ink); }
 .mod.hot { border-color: var(--heat); color: var(--heat); }
 
@@ -235,7 +239,6 @@ input { height: 52px; border-radius: 10px; border: 1.5px solid var(--ink); paddi
 .offer.flying { pointer-events: none; box-shadow: var(--e2); }
 .offer.empty { background: var(--wash); border-style: dashed; box-shadow: none; }
 .owned { display: flex; gap: var(--s2); flex-wrap: wrap; justify-content: center; align-items: flex-start; min-height: 36px; }
-.owned .sell { gap: 4px; align-items: center; font-weight: var(--w-strong); }
 
 /* end */
 .end { align-content: center; gap: var(--s5); }
