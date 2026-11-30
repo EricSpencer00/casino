@@ -129,10 +129,24 @@ export function openShop(v: RunView, host: HTMLElement, beforeLeave: () => void)
     };
     const countPurse = (from: number, to: number) => {
       const n = q(".purse .n");
-      count(from, to, (x) => (n.textContent = String(Math.round(x))), DUR.collapse).then(() => kick(n));
+      purseShown = from; // render() writes the count's value, never the engine's, while it runs
+      count(from, to, (x) => {
+        purseShown = Math.round(x);
+        n.textContent = String(purseShown);
+      }, DUR.collapse).then(() => {
+        purseShown = null;
+        kick(n);
+      });
     };
 
-    const buy = async (slot: number, tile: HTMLElement) => {
+    let flight: Promise<void> = Promise.resolve();
+    const buy = (slot: number, tile: HTMLElement) => {
+      // A second quick buy waits for the first tile to land, so a rack re-render never shows a
+      // tile twice.
+      flight = flight.then(() => buyNow(slot, tile));
+    };
+    const buyNow = async (slot: number, tile: HTMLElement) => {
+      if (!tile.isConnected) tile = p.querySelectorAll<HTMLElement>(".offers .offer")[slot] ?? tile;
       if (busyPaying()) return;
       const id = v.state.shop.offers[slot];
       if (!id) return;
@@ -148,6 +162,8 @@ export function openShop(v: RunView, host: HTMLElement, beforeLeave: () => void)
       const pr0 = p.getBoundingClientRect();
       const ghost = tile.cloneNode(true) as HTMLElement;
       ghost.classList.add("flying");
+      ghost.querySelectorAll(".rule, .cost").forEach((e) => e.remove()); // only the name flies into the rack
+      ghost.style.minHeight = "0";
       ghost.style.cssText += `position:absolute;left:${r.left - pr0.left}px;top:${r.top - pr0.top}px;width:${r.width}px;margin:0;z-index:20;transform-origin:0 0`;
       p.appendChild(ghost);
       const slotEl = rerack(() => render(), true);
@@ -174,10 +190,37 @@ export function openShop(v: RunView, host: HTMLElement, beforeLeave: () => void)
     q(".next").onclick = async () => {
       if (busyPaying() || leaving) return;
       leaving = true;
+      // Exit mirrors arrival: the run's rack is already in place above the leaving panel, and the
+      // shop's purse travels back into the HUD slot. One rack, one wallet.
+      const purseEl = q(".purse");
+      const from = purseEl.getBoundingClientRect();
       beforeLeave();
-      await move(p, { y: p.clientHeight }, SPRING.panel);
-      window.removeEventListener("resize", place);
-      p.remove();
+      const runRack = v.root.querySelector<HTMLElement>(".rack")!;
+      runRack.style.position = "relative";
+      runRack.style.zIndex = "201";
+      q(".owned").style.visibility = "hidden";
+      const hudB = v.root.querySelector<HTMLElement>(".bucks")!;
+      const to = hudB.getBoundingClientRect();
+      const hostR = host.getBoundingClientRect();
+      const back = purseEl.cloneNode(true) as HTMLElement;
+      back.classList.add("wallet");
+      back.querySelector(".payout")?.remove();
+      host.appendChild(back);
+      set(back, { x: from.left - hostR.left, y: from.top - hostR.top });
+      purseEl.style.visibility = "hidden";
+      hudB.style.visibility = "hidden";
+      const k = parseFloat(getComputedStyle(hudB).fontSize) / parseFloat(getComputedStyle(purseEl).fontSize);
+      move(back, { x: to.left - hostR.left, y: to.top - hostR.top, scale: k }, SPRING.panel).then(() => {
+        hudB.style.visibility = "";
+        back.remove();
+      });
+      move(p, { y: p.clientHeight }, SPRING.panel).then(() => {
+        window.removeEventListener("resize", place);
+        p.remove();
+        runRack.style.zIndex = "";
+        runRack.style.position = "";
+      });
+      await wait(DUR.land); // the panel has cleared the hand: deal now, don't wait for its spring to rest
       done();
     };
 
