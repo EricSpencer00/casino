@@ -1,0 +1,57 @@
+/* Design tokens. The only place colors, type and spacing are defined. */
+@import "@fontsource-variable/archivo/wdth.css";
+
+:root {
+  /* Whites */
+  --paper: #ffffff; /* canvas */
+  --card: #ffffff; /* card face */
+  --wash: #f4f3f1; /* recessed surfaces: shoe, empty slots */
+  --rule: #e6e4e0; /* hairlines */
+
+  /* Ink */
+  --ink: #111111;
+  --ink-2: #5c5a57; /* secondary numbers */
+  --ink-3: #a3a09b; /* spent pips, disabled */
+
+  /* Heat. Only for scoring, mult, a won blind. */
+  --heat: #e10600;
+  --heat-deep: #b00500;
+  --heat-glow: rgba(225, 6, 0, 0.18);
+
+  /* Type: Archivo variable, wght 100–900, wdth 62–125 */
+  --font: "Archivo Variable", system-ui, sans-serif;
+  --t-score: clamp(56px, 16vw, 112px); /* the score */
+  --t-hand: clamp(20px, 5vw, 28px); /* the hand: rank, hand name, chips × mult */
+  --t-detail: 13px; /* the detail: everything else */
+  --w-regular: 420;
+  --w-strong: 720;
+  --w-black: 860;
+  --wd-tight: 78%;
+  --wd-normal: 100%;
+
+  /* Space: 4pt base */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  /* Cards */
+  --card-w: clamp(64px, 19vw, 100px);
+  --card-h: calc(var(--card-w) * 1.4);
+  --card-r: calc(var(--card-w) * 0.08);
+  --lift: calc(var(--card-h) * -0.22);
+
+  /* Elevation: ink shadows, never colored */
+  --e1: 0 1px 1px rgba(17, 17, 17, 0.06), 0 2px 6px rgba(17, 17, 17, 0.06);
+  --e2: 0 2px 4px rgba(17, 17, 17, 0.08), 0 12px 24px rgba(17, 17, 17, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  /* The canvas is white by principle. No dark theme. */
+  :root {
+    color-scheme: light;
+  }
+}

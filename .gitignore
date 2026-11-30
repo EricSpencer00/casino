@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+worker/.dev.vars
+worker/.wrangler/
+spec/states/
+spec/*_TTrace_*
+*.log
+.DS_Store

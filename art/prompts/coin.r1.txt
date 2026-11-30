@@ -1,0 +1,1 @@
+Icon of a single coin seen straight on, for an in-game currency called "ericbucks". Flat vector, centered, on pure white (#FFFFFF), near-black (#111111) ink only, no text, no letters, no other colors, no gradient, no 3D, no shadow. Thin reeded edge ring and a simple bold geometric mark in the center (abstract, not a letter). Must read clearly at 16px.

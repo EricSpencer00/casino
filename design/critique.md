@@ -1,0 +1,150 @@
+# Core-moment critique log
+
+Each round: capture the core moment (`scripts/capture.ts`, 8 fps screencast at 412 px), hand frames + source to a separate critic agent with no context beyond `DESIGN_PRINCIPLES.md`, fix every failure, repeat until the critic finds none.
+
+## Round 1 — 18 failures
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Reduced motion removed time, not motion: all steps fired in one tick | `wait()` keeps dwell; springs become instant sets; opacity pulse cue on every number |
+| 2 | 0.9 s dead air waiting for throw spring to rest | Steps start at `DUR.land`, not at spring rest |
+| 3 | Win split over three beats (bar red, number later) | Bar and number heat together the instant the count lands; sweep runs concurrently |
+| 4 | Count had no visible inertia; no landing kick | `EASE.count` is now ease-in-out; kick on landing |
+| 5 | Heat stacked into a red screen | Exactly one card and one modifier hot at a time, for one step |
+| 6 | Red cooled through brown | Color cuts instantly; only the glow overlay fades (opacity) |
+| 7 | "2,944 × 36.8" flashed on exit | Calc classes cleared after exit |
+| 8 | Floats overprinted sources and stacked | Floats travel from the source into the chips/mult number and land with the kick |
+| 9 | Eye ping-ponged between calc, table, rack | Calc sits directly above the table |
+| 10 | Half the phone empty; hand cramped | Fixed table height; cards 20vw; hand and rack get the space |
+| 11 | Selection unreadable at fan edges | Lift 0.32h from a flat baseline; selected cards rise above neighbours |
+| 12 | Calc faded in; total popped; discards decelerated into the floor | Calc arrives on `kick`; × mult collapse on a spring; total flies into the score; sweep/discard fall on `EASE.fall` |
+| 13 | Ad-hoc timings | All durations named in `motion.ts`, exported to CSS custom properties at boot |
+| 14 | Perf: rect reads mid-animation, box-shadow transitions, permanent will-change, matchMedia per call | Rects cached per sequence; glow is an opacity-only pseudo-element; will-change only while moving; reduced-motion cached |
+| 15 | Heat timers raced | One timer per element |
+| 16 | More than three type sizes | Buttons and ranks on `--t-hand`; legal link on `--t-detail`; `--wd-tight` token used everywhere |
+| 17 | Copy where shape could speak | Sort is now a glyph pair. **Kept** modifier names and boss words: 40 modifiers and 10 boss rules can't be carried by glyphs a new player hasn't learned; a name is the minimum. Rules stay hidden until tapped. |
+| 18 | Unstyled "Legal" link on first paint | Critical style inlined |
+
+## Round 2 — 13 failures (fresh critic, normal + reduced-motion captures)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Floats printed over the digits they fed; several in the air at once | Floats aim just above the number, are absorbed on arrival (`DUR.absorb`), digit changes on the same frame; a newer float to the same number replaces the older |
+| 2 | Reduced motion: score jumped to final, won blind never red | Reduced count runs in 7 visible steps with a pulse each; `DUR.won` dwell after the score heats, both modes |
+| 3 | Lifted cards covered neighbours' rank corners | Stacking stays by position; a lifted card never covers a corner |
+| 4 | Calc line slid sideways as numbers grew | Calc is a 3-column grid anchored on ×, fixed-width tabular numbers |
+| 5 | Total landed on the score then the score restarted from 1 | Calc counts down while score counts up, same duration; no second float |
+| 6 | Main-thread transforms, layer churn, layout reads mid-sequence | All transforms are one `transform` string (WAAPI-eligible springs); permanent `will-change` on cards; modifier rects cached per sequence; score has `contain: layout` and fixed width; text written only when the formatted value changes |
+| 7 | CSS flip ignored reduced motion; flip borrowed another moment's timing | `DUR.turn` for the flip; reduced-motion rule zeroes flip/press transitions |
+| 8 | Chips-only modifiers flashed red; mult blinked red/black | Tiles heat only on mult steps; mult stays hot from its first change through the collapse |
+| 9 | Grey vs ink carried emphasis in the calc | Weight carries it: regular for preview, black for live |
+| 10 | Swept cards fell through the hand | Swept cards drop below the hand and leave off the side |
+| 11 | Empty hole mid-screen | One flexible row, above the calc |
+| 12 | Legal link overlapped Discard | Controls' bottom padding makes room |
+| 13 | Unnamed dwell and offsets | `DUR.won`; chips leave a source's top-right, mult its top-left (no magic offset) |
+
+## Round 3 — 8 failures (2 defects, 3 composition, 3 polish); reduced motion: none
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | `kick()` blended a bare `scale()` against a matrix and shrank numbers to ~5% for a frame | Explicit keyframe pairs with identical function lists; final transform written back |
+| 2 | Shop panel's arrival overshoot exposed the run screen below | Panel carries 25vh of paper below its edge; overshoot kept |
+| 3 | Calc off-centre after collapse; floats aimed at padded boxes and landed beside digits | Floats aim at the glyph box (Range), measured at launch; at collapse the row springs so the total sits dead centre; chips width pinned so the name never slides |
+| 4 | Mult stayed red through chip steps; cards stayed red through unrelated steps | Mult hot for one step per mult landing, cooled on chip steps; a card stays hot only for modifiers it triggered |
+| 5 | Dead gap at rest; hand nearly touching controls | Slack split 2:1 above/below the table; hand clears the controls by `--s3` |
+| 6 | Shoe card corner visible at screen edge | Shoe 1.4 card widths off-screen |
+| 7 | Swept cards crossed the modifier tiles | Sweep exits sideways at table height |
+| 8 | Calc not layout-contained | `contain: layout` |
+
+Also fixed from the round-3 capture: the coin's faint square halo (alpha threshold), shop content centred vertically.
+
+## Round 4 — 10 failures (2 defects, 4 moderate, 4 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Floats crossed the × and landed on the other number; rack floats crossed cards | Lanes: chips floats dock on the chips' left, mult floats on the mult's right, each approaching from its own side; floats travel behind cards |
+| 2 | Reduced motion: score pulsed ~8 Hz through the count | One cue on the first step |
+| 3 | Shop payout "+3 +3" had no source and stayed greyed at rest | Each payout carries its source glyph (blind marker, unplayed-hand pips, interest coin, modifier pip), flies into the purse and is removed |
+| 4 | Won blind turned red 0.8 s after the score crossed the target | Heat and kick on the crossing frame; the rest of the count runs red |
+| 5 | Reroll button was a bare price | Circular-arrow glyph; narrower than Next |
+| 6 | Two wallets: HUD purse duplicated, then covered | The HUD purse travels into the shop purse on the panel spring |
+| 7 | Calc off the screen axis | Hand name on its own centred line; numbers row anchored on × beneath |
+| 8 | Goal bar off the score axis | Bar centred; target label hangs past its end |
+| 9 | Lifted cards lost the fan's tilt and arc | Lift is a pure translate |
+| 10 | No performance failure found in code | — |
+
+## Round 5 — 11 failures (5 defects, 3 composition, 3 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Collapse blinked: × and mult hidden on the frame they started shrinking | They shrink on `SPRING.kick`; chips swap to the total as they reach zero, then kick |
+| 2 | Countdown drifted right as the number shrank | Total mode is a single centred column; calc hides as the count reaches 0 |
+| 3 | Mult floats docked on top of the digits | Floats dock by their near edge; numbers kick away from the × |
+| 4 | Floats drew behind cards | Floats sit above every card and launch clear of their source |
+| 5 | Dead frames between final score and shop | The hand leaves during the won dwell; the shop rises as the last card goes |
+| 6 | Calc crowded the table; spacing inverted | Calc has `--s5` below it; slack split evenly |
+| 7 | Selected cards sat behind neighbours | **Rejected after testing.** Selected-on-top hid the next card's rank corner and made it untappable (Playwright: click intercepted). Positional stacking kept, per round 2 #3; the 0.32h lift carries selection |
+| 8 | Hot card cooled in two ways (colour snapped, glow faded) | Both snap |
+| 9 | Empty payout band left in the shop | Row removed once the last payout lands |
+| 10 | Target label pulled the score group off-axis | Label sits under the bar's right end |
+| 11 | Glow fade repainted card layers | Moot: the glow no longer animates |
+
+## Round 6 — 14 findings (7 defects, 3 composition, 4 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Collapse spring flipped × and mult through negative scale; chips re-flowed in one frame | Collapse is a no-overshoot tween (`EASE.snap`); total swaps as they vanish; chips FLIP to centre on `SPRING.kick` |
+| 2 | Floats above cards covered rank corners | Floats under table cards; card floats launch clear above their card |
+| 3 | Chips floats slid in at digit height | Two-leg route: rise to a lane above the numbers' top, beside the dock, then drop in from that side |
+| 4 | Mult float absorbed over the grown number | Dock re-measured before the final leg; absorption slides into the number's edge |
+| 5 | Shop payouts landed on the purse digits; purse changed late | Payouts use the same `fly` route, dock right of the purse number, digit changes on arrival |
+| 6 | Shop jumped when the payout row was removed | Row keeps its space |
+| 7 | Grey carried emphasis in rules and target | Ink at regular weight; grey only for spent/disabled |
+| 8 | Dead air before the shop | Dwell with the hand in place, then the hand leaves and the panel rises under it |
+| 9 | Offers showed final affordability while the purse still read 4 | Offers render against the shown purse and light up as payouts land |
+| 10 | Stall after the total landed | Count starts after `DUR.handoff` |
+| 11 | Selection double-coded with a border | Border dropped; lifted card casts `--e2` |
+| 12 | Wallet crossed the goal bar | Wallet travels after the panel's edge clears the score |
+| 13 | Layout read per step | Kept: one Range read per float launch and one per landing; the dock must be measured live or a grown number gets landed on (#4) |
+| 14 | Empty table at rest | Preview rests over the table's centre and rises as cards are thrown |
+
+## Round 7 — 6 findings (3 defects, 1 composition, 2 polish); no regressions
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Shop purse jumped to its final value after the first payout | Purse renders the shown value, not the engine total |
+| 2 | Thrown cards covered the hand name and numbers | Calc rises in the same tick as the throw |
+| 3 | Floats landed a step late (source already cool); replaced floats popped | Both legs are timed to land within the step that launched them (`FLIGHT` = 85% of the step), on a decelerating ease; replaced floats are absorbed, never popped; a cancelled glide still resolves |
+| 4 | Deal and return-to-shoe crossed the rack | Shoe sits off the right edge at hand height |
+| 5 | HUD purse inset from the edge | Number right-aligned, no reserved digit |
+| 6 | End cards' rotated corners broke the gutter | Fan spread accounts for the end cards' rotation |
+
+Also found by the full-run e2e test (not the critic): the won-blind exit cleared every card when its springs settled, wiping a next blind's hand if the player moved on quickly. `toShoe()` now detaches exactly the cards it moves.
+
+## Round 8 — 8 findings (3 defects, 2 composition, 3 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Mult almost never showed red: cooled at the next chip step ~30 ms after heating | Mult holds red for one full step after each landing |
+| 2 | Regression: "Flush 80" stood alone during the collapse | Swap at ~0.3 scale (35% of the snap tween); same tick under reduced motion |
+| 3 | Shop panel rose across invisible white: score blinked out, shop popped in | Panel's top edge carries an upward ink shadow while it moves |
+| 4 | Wallet changed size and position on handoff; purse reserved an empty digit | Traveller scales by type-size ratio with a pre-scaled gap; purse has no reserved digit |
+| 5 | Empty payout band at rest | Payout row sits out of flow under the purse and is removed when done |
+| 6 | Reduced motion: payout lost its source glyph before the number landed | Source stays and pulses; it goes on the tick the purse changes |
+| 7 | Every payout landing rebuilt the shop DOM | Landing only toggles `.dim` and reroll's state |
+| 8 | Two payout floats overlapped at the purse | Next payout rises after the last is absorbed |
+
+## Round 9 — 8 findings (3 defects, 2 composition, 3 polish)
+
+| # | Failure | Fix |
+|---|---------|-----|
+| 1 | Regression: mult red on chip steps, ink on mult steps (heat was timed from landings) | Mult heats with its float's launch and cools at the next step that applies no mult |
+| 2 | Regression: floats docked against the old width and the grown number ran into them | Dock predicts the post-landing edge (tabular digits: Δlength × 1ch, plus kick headroom); absorption shrinks outward |
+| 3 | The blind's payout glyph was never painted | Payout row reads for a beat before the first launch; only the "+n" leaves, the glyph stays until its payout lands |
+| 4 | Rack duplicated and lurched during the shop rise | Shop rack waits for the panel to rest, then its tiles arrive |
+| 5 | Shop actions moved off-thumb, different geometry from Play/Discard | Shop actions use the controls grid: Next where Play is, reroll where Discard is |
+| 6 | Reduced motion: red arrived through pink | No opacity cue on hot elements: turning red is the cue |
+| 7 | Dead air before the first payout | Payouts start at the wallet's first overshoot |
+| 8 | Reduced motion pulsed the untouched "0" on first paint | No cue on mount |
+
+Separately, the full-run Playwright test now passes: seed `e2e-24`, 8 antes, 24 blinds, through the real UI, 3.1 min.

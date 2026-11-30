@@ -1,0 +1,13 @@
+name = "ericbucks-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+SITE = "https://ericspencer.us/casino/"
+ALLOWED_ORIGINS = "https://ericspencer.us,http://localhost:5177,http://127.0.0.1:5177,http://localhost:5178"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ericbucks"
+database_id = "REPLACE_AFTER_wrangler_d1_create"
+# Secrets (Eric runs these; never committed): wrangler secret put STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET

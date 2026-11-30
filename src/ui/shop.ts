@@ -1,0 +1,199 @@
+// The shop between blinds. Renders engine state; every change is an engine action.
+import { MAX_MODS, modDef, modPrice, rerollCost, sellPrice } from "../engine";
+import { DUR, reduced, SPRING } from "../design/motion";
+import { fly, glyphBox, kick, move, pulse, set, wait } from "./fx";
+import type { RunView } from "./runView";
+
+export function openShop(v: RunView, host: HTMLElement): Promise<void> {
+  return new Promise((done) => {
+    const p = document.createElement("section");
+    p.className = "panel shop";
+    p.innerHTML = `
+      <div class="purse"><span class="coin big"></span><b class="n"></b><div class="payout"></div></div>
+      <div class="offers"></div>
+      <div class="owned"></div>
+      <div class="row actions">
+        <button class="btn next">Next</button>
+        <i></i>
+        <button class="btn ghost reroll" aria-label="Reroll"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 3v6h-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="coin"></span><b></b></button>
+      </div>`;
+    host.appendChild(p);
+    const q = <T extends HTMLElement = HTMLElement>(s: string) => p.querySelector(s) as T;
+    let selling: number | null = null;
+
+    // `purse` is what the player has been shown so far: offers light up as payouts land.
+    let purseShown: number | null = null;
+    const render = () => {
+      const s = v.state;
+      const have = purseShown ?? s.bucks;
+      q(".offers").innerHTML = "";
+      s.shop.offers.forEach((id, slot) => {
+        const t = document.createElement("button");
+        t.className = "offer";
+        if (!id) {
+          t.classList.add("empty");
+          t.disabled = true;
+        } else {
+          const d = modDef(id);
+          const afford = have >= modPrice(id) && s.mods.length < MAX_MODS;
+          t.classList.toggle("dim", !afford);
+          t.innerHTML = `<b>${d.name}</b><span class="rule">${d.rule}</span><span class="cost"><span class="coin"></span>${modPrice(id)}</span>`;
+          t.onclick = () => buy(slot, t);
+        }
+        q(".offers").appendChild(t);
+      });
+      q(".owned").innerHTML = "";
+      s.mods.forEach((m, i) => {
+        const d = modDef(m.id);
+        const t = document.createElement("button");
+        t.className = "mod" + (selling === i ? " open selling" : "");
+        t.innerHTML = `<b>${d.name}</b><span class="rule">${d.rule}</span>${selling === i ? `<span class="sell"><span class="coin"></span>+${sellPrice(m.id)}</span>` : ""}`;
+        t.onclick = () => {
+          if (selling === i) {
+            v.dispatch({ t: "sell", index: i });
+            selling = null;
+            render();
+            bump();
+          } else {
+            selling = i;
+            render();
+          }
+        };
+        q(".owned").appendChild(t);
+      });
+      const rc = rerollCost(s);
+      q(".reroll b").textContent = String(rc);
+      q<HTMLButtonElement>(".reroll").disabled = s.bucks < rc;
+      q(".purse .n").textContent = String(have);
+    };
+    /** On a payout landing only affordability changes: toggle, don't rebuild. */
+    const dims = (have: number) => {
+      const s = v.state;
+      p.querySelectorAll<HTMLElement>(".offer").forEach((t, slot) => {
+        const id = s.shop.offers[slot];
+        if (id) t.classList.toggle("dim", !(have >= modPrice(id) && s.mods.length < MAX_MODS));
+      });
+      q<HTMLButtonElement>(".reroll").disabled = have < rerollCost(s);
+    };
+    const bump = () => kick(q(".purse .n"));
+
+    const buy = async (slot: number, tile: HTMLElement) => {
+      const id = v.state.shop.offers[slot];
+      if (!id) return;
+      if (v.state.bucks < modPrice(id) || v.state.mods.length >= MAX_MODS) {
+        kick(tile, 0.94);
+        return;
+      }
+      v.dispatch({ t: "buy", slot });
+      // The tile drops into the rack.
+      const r = tile.getBoundingClientRect();
+      const target = q(".owned").getBoundingClientRect();
+      tile.style.zIndex = "5";
+      await move(tile, { y: target.top - r.top, scale: 0.6 }, SPRING.throw);
+      render();
+      bump();
+    };
+
+    q(".reroll").onclick = async () => {
+      if (v.state.bucks < rerollCost(v.state)) return;
+      v.dispatch({ t: "reroll" });
+      render();
+      bump();
+      const tiles = [...p.querySelectorAll<HTMLElement>(".offer")];
+      tiles.forEach((t) => set(t, { y: -24, scale: 0.92 }));
+      await Promise.all(tiles.map((t, i) => move(t, { y: 0, scale: 1 }, SPRING.deal, i * 0.05)));
+    };
+    q(".next").onclick = async () => {
+      await move(p, { y: p.clientHeight }, SPRING.panel);
+      p.remove();
+      done();
+    };
+
+    // Arrival. One wallet: the HUD purse travels into the shop's purse as the panel rises.
+    // Then each payout leaves its source glyph (the blind's marker, the unplayed hands, the
+    // interest coin, the paying modifier) and is absorbed by the purse. Nothing stays at rest.
+    const pay = v.state.payout!;
+    const before = v.state.bucks - pay.total;
+    purseShown = before;
+    render();
+    const purseN = q(".purse .n");
+    const blindGlyph = `<i class="bl${v.state.blind === 2 ? " boss" : ""}"></i>`;
+    const sources: [number, string][] = [
+      [pay.blind, blindGlyph],
+      [pay.hands, `<span class="pips">${"<i></i>".repeat(pay.hands)}</span>`],
+      [pay.interest, `<span class="coin"></span>`],
+      [pay.mods, `<span class="pips"><i></i></span>`],
+    ];
+    q(".payout").innerHTML = sources
+      .filter(([n]) => n > 0)
+      .map(([n, g]) => `<span class="src">${g}<b>+${n}</b></span>`)
+      .join("");
+
+    const hud = v.root.querySelector<HTMLElement>(".bucks")!;
+    const purse = q(".purse");
+    const pr = purse.getBoundingClientRect();
+    const hr = hud.getBoundingClientRect();
+    const hostR = host.getBoundingClientRect();
+    set(p, { y: host.clientHeight });
+    // The traveller is the HUD purse itself, lifted above both layers.
+    const ghost = hud.cloneNode(true) as HTMLElement;
+    ghost.classList.add("wallet");
+    host.appendChild(ghost);
+    set(ghost, { x: hr.left - hostR.left, y: hr.top - hostR.top });
+    hud.style.visibility = "hidden";
+    purse.style.visibility = "hidden";
+    // Scale by type size, not box size; the copy's gap is set so that, scaled, it equals the purse's.
+    const scale = parseFloat(getComputedStyle(purseN).fontSize) / parseFloat(getComputedStyle(hud).fontSize);
+    ghost.style.gap = parseFloat(getComputedStyle(purse).columnGap || "8") / scale + "px";
+    (async () => {
+      p.classList.add("rising"); // the top edge carries an ink shadow only while it moves
+      move(p, { y: 0 }, SPRING.panel).then(() => p.classList.remove("rising"));
+      await wait(DUR.land); // the panel's top edge clears the score before the wallet travels
+      const owned = q(".owned");
+      owned.style.visibility = "hidden"; // one rack: the run's rack is covered by the rising panel, this one arrives after
+      const travel = move(ghost, { x: pr.left - hostR.left, y: pr.top - hostR.top, scale }, SPRING.panel); // pr: the purse's resting place
+      await wait(DUR.land); // the wallet's first overshoot: start paying out, don't wait for rest
+      travel.then(() => {
+        purse.style.visibility = "";
+        hud.style.visibility = "";
+        ghost.remove();
+        owned.style.visibility = "";
+        for (const [i, t] of [...owned.children].entries()) {
+          set(t as HTMLElement, { y: 12 });
+          move(t as HTMLElement, { y: 0 }, SPRING.deal, i * DUR.stagger);
+        }
+      });
+      await travel;
+      await wait(DUR.absorb); // the full payout row reads for a beat before anything leaves it
+      let shown = before;
+      const layer = p;
+      const pb = () => p.getBoundingClientRect();
+      for (const src of [...q(".payout").querySelectorAll<HTMLElement>(".src")]) {
+        const n = Number(src.querySelector("b")!.textContent);
+        const sb = src.getBoundingClientRect();
+        const o = pb();
+        if (reduced()) {
+          // The source stays put and pulses; it goes on the same tick the purse changes.
+          pulse(src);
+          await wait(DUR.scoreStep);
+        } else {
+          (src.querySelector("b") as HTMLElement).style.visibility = "hidden"; // the number leaves; its source glyph stays until it lands
+          const dock = () => {
+            const g = glyphBox(purseN, layer);
+            return { x: g.x + g.w, y: g.y + g.h / 2 };
+          };
+          await fly(layer, "purse", { x: sb.left - o.left + sb.width / 2, y: sb.top - o.top + sb.height / 2 }, dock, glyphBox(purseN, layer).y, "+" + n, false, 1, DUR.scoreStep);
+        }
+        src.style.visibility = "hidden";
+        shown += n;
+        purseN.textContent = String(shown);
+        purseShown = shown;
+        dims(shown);
+        bump();
+        await wait(DUR.absorb); // the last float is absorbed before the next one rises
+      }
+      purseShown = null;
+      q(".payout").remove(); // positioned out of flow: removing it moves nothing
+    })();
+  });
+}
